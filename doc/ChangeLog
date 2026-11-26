@@ -1340,6 +1340,9 @@ version 28-git (????-??-??):
   - enhancement: invoice list can be filtered by value from and value to; equal bounds match that exact value [interduo]
   - bugfix/security: fixed checking if current given ip address belongs to specified prefix list
     (both IPv4 and IPv6 protocols are supported) [chilan]
+  - enhancement: document send dialog with recipient picker and editable subject/body with substituted
+    placeholders, each selected document is sent in a separate e-mail to the chosen recipients
+    (variable: phpui.document_send_dialog, default: true; false restores previous confirmation and direct send) [interduo]
 
 version 27.0 (2021-08-20):
 
