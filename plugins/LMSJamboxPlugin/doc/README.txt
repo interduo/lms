@@ -46,6 +46,10 @@ SKRYPTY
 tvbillingimport.php - importuje wszystkie zdarzenia billingowe od 1-szego dnia
 	poprzedniego miesiąca do chwili obecnej (zakres możemy zmienić parametrami skryptu 
 	--start-date=YYYY/MM/DD oraz --end-date=YYYY/MM/DD).
+	Skrypt loguje liczbę pobranych/zapisanych/pominiętych zdarzeń oraz błędy SQL
+	na stderr (wcześniej ciche niepowodzenia INSERT były niewidoczne w logach).
+	Przy odnowieniach umów w trakcie miesiąca SGT może zwrócić kilka zdarzeń
+	z tą samą datą sprzedaży — każde musi mieć unikalne id/beid.
 
 tvbilling.php - zależnie od ustawienia jambox.tvbilling_addinvoices
 	dodaje pozycje do już istniejących faktur (false - domyślnie) lub tworzy nowe

@@ -196,12 +196,106 @@ $suspended_customers = $DB->GetAllByKey(
     'id'
 );
 
-$res = $LMSTV->GetBillingEvents(date('Y-m-d', $start_date), date('Y-m-d', $end_date));
+/**
+ * Flatten billingEventsGet payload into a list of event structs.
+ * Handles: list of events, single event, map keyed by SGT beid, accidental nesting.
+ */
+$normalizeBillingEvents = function ($res) {
+    if (empty($res) || !is_array($res)) {
+        return array();
+    }
 
-if (!empty($res)) {
-    foreach ($res as $key => $r) {
+    // Single event struct
+    if (isset($res['be_selling_date']) || isset($res['be_desc']) || isset($res['be_gross'])
+        || isset($res['account_id']) || isset($res['cust_number'])) {
+        return array($res);
+    }
+
+    $events = array();
+    foreach ($res as $key => $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+
+        // Nested list under an unexpected wrapper
+        $looks_like_event = isset($item['be_selling_date']) || isset($item['be_desc'])
+            || isset($item['be_gross']) || isset($item['account_id'])
+            || isset($item['id']) || isset($item['beid']) || isset($item['cust_number']);
+        if (!$looks_like_event) {
+            foreach ($item as $sub) {
+                if (is_array($sub)) {
+                    $events[] = $sub;
+                }
+            }
+            continue;
+        }
+
+        // Map keyed by SGT id without id field inside the struct
+        if (!isset($item['id']) && !isset($item['beid'])
+            && preg_match('/^[1-9][0-9]{4,}$/', (string) $key)) {
+            $item['id'] = $key;
+        }
+
+        $events[] = $item;
+    }
+
+    return $events;
+};
+
+$log = function ($message) use ($quiet) {
+    if (!$quiet) {
+        echo $message . PHP_EOL;
+    }
+};
+
+$range_start = date('Y-m-d', $start_date);
+$range_end = date('Y-m-d', $end_date);
+$log('Pobieram zdarzenia billingowe SGT za okres ' . $range_start . ' .. ' . $range_end . '.');
+
+try {
+    $res = $LMSTV->GetBillingEvents($range_start, $range_end);
+} catch (Exception $e) {
+    fwrite(STDERR, 'Błąd API billingEventsGet: ' . $e->getMessage() . PHP_EOL);
+    exit(1);
+}
+
+$events = $normalizeBillingEvents($res);
+$stats = array(
+    'fetched' => count($events),
+    'inserted' => 0,
+    'skipped_existing' => 0,
+    'skipped_invalid' => 0,
+    'skipped_division' => 0,
+    'errors' => 0,
+);
+
+$log('Odebrano zdarzeń z SGT: ' . $stats['fetched'] . '.');
+
+if (!empty($events)) {
+    foreach ($events as $r) {
         try {
-            if ($DB->GetOne('SELECT beid FROM tv_billingevent WHERE beid = ?', array($r['id']))) {
+            $beid = null;
+            if (isset($r['id']) && $r['id'] !== '' && $r['id'] !== null) {
+                $beid = $r['id'];
+            } elseif (isset($r['beid']) && $r['beid'] !== '' && $r['beid'] !== null) {
+                $beid = $r['beid'];
+            }
+
+            if ($beid === null || $beid === '' || !preg_match('/^[0-9]+$/', (string) $beid)) {
+                $stats['skipped_invalid']++;
+                fwrite(
+                    STDERR,
+                    'Pominięto zdarzenie bez prawidłowego id/beid'
+                    . ' (cust_number=' . (isset($r['cust_number']) ? $r['cust_number'] : '?')
+                    . ', selling_date=' . (isset($r['be_selling_date']) ? $r['be_selling_date'] : '?')
+                    . ', gross=' . (isset($r['be_gross']) ? $r['be_gross'] : '?') . ').' . PHP_EOL
+                );
+                continue;
+            }
+            $beid = (string) $beid;
+
+            if ($DB->GetOne('SELECT beid FROM tv_billingevent WHERE beid = ?', array($beid))) {
+                $stats['skipped_existing']++;
                 continue;
             }
 
@@ -226,10 +320,36 @@ if (!empty($res)) {
             }
 
             if ($custid && $divisionid && $LMSTV->GetCustomerDivision($custid) != $divisionid) {
+                $stats['skipped_division']++;
                 continue;
             }
 
-            $DB->Execute(
+            if (!isset($r['account_id']) || $r['account_id'] === '' || $r['account_id'] === null) {
+                $stats['skipped_invalid']++;
+                fwrite(STDERR, 'Pominięto zdarzenie beid=' . $beid . ' — brak account_id.' . PHP_EOL);
+                continue;
+            }
+            if (!isset($r['be_selling_date']) || $r['be_selling_date'] === '') {
+                $stats['skipped_invalid']++;
+                fwrite(STDERR, 'Pominięto zdarzenie beid=' . $beid . ' — brak be_selling_date.' . PHP_EOL);
+                continue;
+            }
+            if (!isset($r['cust_number']) || $r['cust_number'] === '') {
+                $stats['skipped_invalid']++;
+                fwrite(STDERR, 'Pominięto zdarzenie beid=' . $beid . ' — brak cust_number.' . PHP_EOL);
+                continue;
+            }
+
+            // Clear previous DB errors so we can detect this INSERT failure.
+            // Ignore DEBUG: NOERROR entries that appear when DB debug details are enabled.
+            $DB->SetErrors(array());
+
+            $package_id = 0;
+            if (isset($r['package_id']) && $r['package_id'] !== '' && $r['package_id'] !== null) {
+                $package_id = $r['package_id'];
+            }
+
+            $affected = $DB->Execute(
                 'INSERT INTO tv_billingevent (customerid, account_id, be_selling_date, be_desc, be_vat, be_gross, be_b2b_netto,
 					group_id, cust_number, package_id, tv_suspend_billing, hash, beid)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -237,20 +357,63 @@ if (!empty($res)) {
                     $custid,
                     $r['account_id'],
                     $r['be_selling_date'],
-                    $r['be_desc'],
-                    empty($r['be_vat']) ? 0 : $r['be_vat'],
-                    $r['be_gross'],
-                    $r['be_b2b_netto'],
+                    isset($r['be_desc']) ? $r['be_desc'] : '',
+                    !isset($r['be_vat']) || $r['be_vat'] === '' || $r['be_vat'] === null ? 0 : $r['be_vat'],
+                    isset($r['be_gross']) && $r['be_gross'] !== '' && $r['be_gross'] !== null ? $r['be_gross'] : 0,
+                    array_key_exists('be_b2b_netto', $r) ? $r['be_b2b_netto'] : null,
                     empty($r['group_id']) ? 0 : $r['group_id'],
                     $r['cust_number'],
-                    $r['package_id'],
+                    $package_id,
                     $custid && isset($suspended_customers[$custid]) ? $suspended_customers[$custid]['tv_suspend_billing'] : 0,
-                    md5($r['id']),
-                    $r['id'],
+                    md5($beid),
+                    $beid,
                 )
             );
+
+            $db_errors = array_values(array_filter(
+                $DB->GetErrors(),
+                function ($err) {
+                    return !isset($err['error']) || strpos($err['error'], 'DEBUG:') !== 0;
+                }
+            ));
+
+            // Success = driver reported at least one affected row and no real SQL error
+            if (!($affected > 0) || !empty($db_errors)) {
+                $stats['errors']++;
+                $err_msg = !empty($db_errors) ? $db_errors[count($db_errors) - 1]['error'] : 'unknown DB error / 0 rows';
+                fwrite(
+                    STDERR,
+                    'Błąd zapisu beid=' . $beid
+                    . ' (cust_number=' . $r['cust_number']
+                    . ', selling_date=' . $r['be_selling_date']
+                    . ', gross=' . (isset($r['be_gross']) ? $r['be_gross'] : '?')
+                    . '): ' . $err_msg . PHP_EOL
+                );
+                continue;
+            }
+
+            $stats['inserted']++;
         } catch (Exception $e) {
-            print_r($e);
+            $stats['errors']++;
+            fwrite(STDERR, 'Wyjątek przy imporcie zdarzenia: ' . $e->getMessage() . PHP_EOL);
         }
     }
+}
+
+$log(
+    'Import zakończony: fetched=' . $stats['fetched']
+    . ', inserted=' . $stats['inserted']
+    . ', skipped_existing=' . $stats['skipped_existing']
+    . ', skipped_invalid=' . $stats['skipped_invalid']
+    . ', skipped_division=' . $stats['skipped_division']
+    . ', errors=' . $stats['errors'] . '.'
+);
+
+// Non-zero only when something failed to write. Partial success still exits 0 so cron
+// does not treat an otherwise useful import as hard failure; errors were printed to STDERR.
+if ($stats['errors'] > 0 && $stats['inserted'] === 0) {
+    exit(2);
+}
+if ($stats['errors'] > 0) {
+    exit(3);
 }

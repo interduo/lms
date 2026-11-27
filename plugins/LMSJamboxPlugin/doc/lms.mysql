@@ -16,6 +16,7 @@ CREATE TABLE tv_billingevent (
   tv_suspend_billing smallint DEFAULT 0 NOT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY hash (hash),
+  UNIQUE KEY tv_billingevent_beid_uk (beid),
   CONSTRAINT tv_billingevent_docid_fkey FOREIGN KEY (docid)
   	REFERENCES documents (id) ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB;
@@ -126,4 +127,4 @@ CREATE TABLE tv_package_prices (
 	is_charged_once smallint DEFAULT 0
 ) ENGINE=InnoDB;
 
-INSERT INTO dbinfo (keytype, keyvalue) VALUES ('dbversion_LMSJamboxPlugin', '2026112710');
+INSERT INTO dbinfo (keytype, keyvalue) VALUES ('dbversion_LMSJamboxPlugin', '2026112711');

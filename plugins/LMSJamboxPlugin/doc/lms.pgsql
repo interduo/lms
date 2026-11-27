@@ -20,6 +20,7 @@ CREATE TABLE tv_billingevent (
 );
 
 CREATE UNIQUE INDEX hash ON tv_billingevent (hash);
+CREATE UNIQUE INDEX tv_billingevent_beid_uk ON tv_billingevent (beid);
 
 DROP VIEW customerview;
 DROP VIEW contractorview;
@@ -128,4 +129,4 @@ CREATE TABLE tv_package_prices (
 	is_charged_once smallint DEFAULT 0
 );
 
-INSERT INTO dbinfo (keytype, keyvalue) VALUES ('dbversion_LMSJamboxPlugin', '2026112710');
+INSERT INTO dbinfo (keytype, keyvalue) VALUES ('dbversion_LMSJamboxPlugin', '2026112711');
