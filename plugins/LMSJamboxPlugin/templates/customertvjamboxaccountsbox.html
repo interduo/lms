@@ -1,0 +1,112 @@
+<!--// $Id$ //-->
+
+<style>
+
+	.errormsg {
+		 color: white;
+		 padding: 10px 0px;
+		 width: 100%;
+		 margin-top: 5px;
+		 margin-bottom: 5px;
+		 text-align: center;
+		 font-weight: bold;
+		 background-color: red;
+	}
+
+</style>
+
+{if $errormsg}
+	<div id="#errormsg" class="errormsg">{$errormsg}</div>
+{/if}
+
+<table class="lmsbox lms-ui-tab-container lms-ui-sortable" id="jambox-accounts">
+	<colgroup>
+		<col style="width: 99%;">
+		<col style="width: 1%;">
+	</colgroup>
+	<thead>
+	<tr id="jambox-account-header" class="hand lmsbox-titlebar" data-lmsbox-content="jambox-account-panel">
+		<td class="bold">
+			<a name="tvaccountbox"></a>
+			<img src="img/{LMSJamboxPlugin::PLUGIN_DIRECTORY_NAME}/tv_icon.png" alt="" class="lms-ui-sortable-handle">
+			<span id="jambox-account-panel-summary">
+				{t a='?'}Konta TV ($a){if $accblockednum > 0}<span style="color: red;"> ({$accblockednum} wstrzymane)</span>{/if}:{/t}
+			</span>
+		</td>
+		<td class="text-right nobr">
+			<a href="javascript:void(0);" class="tv-inactive-subscription-btn tv-panel-button"
+				id="tv-hide-inactive-subscriptions" style="display: none;" disabled>{trans("<!jambox>Hide inactive subscriptions")}</a>
+			<a href="javascript:void(0);" class="tv-inactive-subscription-btn tv-panel-button"
+				id="tv-show-inactive-subscriptions" disabled>{trans("<!jambox>Show inactive subscriptions")}</a>
+			<span id="jambox-account-panel-pin-summary"></span>
+			{if $customerinfo.status != '1' && !$customerinfo.deleted}
+				<a href="#tv-add-account0" class="hand tv-panel-button" id="tv-add-account-btn" disabled>
+					Nowe konto {icon name="next"}
+				</a>
+			{/if}
+		</td>
+	</tr>
+	</thead>
+	<tbody>
+	<tr id="tv-tr-edit" style="display: none;">
+		<td colspan="2" id="jambox-account-panel-forms">
+		</td>
+	</tr>
+	<tr id="jambox-account-panel" style="display: none;">
+		<td colspan="2" class="text-center">
+			<i class="lms-ui-hourglass"></i>
+		</td>
+	</tr>
+	</tbody>
+</table>
+
+<script>
+
+	(function() {
+		$("#jambox-account-panel").toggle(getStorageItem("jambox-account-panel", "local") == "1");
+	})();
+
+	$(function() {
+		$('.tv-inactive-subscription-btn').click(function() {
+			var hide_inactive_subscriptions = $(this).is('#tv-hide-inactive-subscriptions');
+			$('#tv-hide-inactive-subscriptions').toggle(!hide_inactive_subscriptions);
+			$('#tv-show-inactive-subscriptions').toggle(hide_inactive_subscriptions);
+			$('.tv-inactive-subscription').toggle(!hide_inactive_subscriptions);
+		});
+
+		$('#tv-add-account-btn').click(function() {
+			var disabled = $(this).is('[disabled]');
+			if (disabled) {
+				return;
+			}
+			showOrHide('tv-tr-edit');
+			showOrHide('tv-add-account');
+		});
+
+		function loadAccountList() {
+			$.ajax({
+				url: location.href.replace(/#.*$/, '') + '&oper=loadaccountlist',
+				dataType: "json",
+				method: "GET",
+				success: function(data) {
+					$('#jambox-account-panel-summary').html(data['summary']);
+					$('#jambox-account-panel-pin-summary').html(data['pin-summary']);
+					$('#jambox-account-panel-forms').html(data['forms']);
+					$('#jambox-account-panel').replaceWith(data['list']);
+					$('#jambox-account-panel').show();
+					$('.tv-panel-button').removeAttr('disabled');
+				}
+			})
+		}
+
+		if ($('#jambox-account-panel').is(':visible')) {
+			loadAccountList();
+		} else {
+			$('[data-lmsbox-content="jambox-account-panel"]').one('click', function() {
+				loadAccountList();
+			});
+		}
+
+	});
+
+</script>

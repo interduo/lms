@@ -1,0 +1,68 @@
+Wtyczka Jambox do LMS
+
+WYMAGANIA
+
+Paczki systemowe php-dom, php-calendar
+
+INSTALACJA
+
+1) Wtyczkę umieszczamy w katalogu <lms-path>/plugins/LMSJamboxPlugin
+2) Tworzymy dowiązanie symboliczne w katalogu img LMS-a o nazwie LMSJamboxPlugin
+do katalogu ../plugins/LMSJamboxPlugin/img
+3) Aktywujemy wtyczkę z poziomu menu "Konfiguracja"/"Wtyczki" LMS-a.
+4) Katalog <lms-path>/plugins/LMSJamboxPlugin/tmp uczynić zapisywalnym dla serwera
+www, np.
+	chmod u+w <lms-path>/plugins/LMSJamboxPlugin/tmp
+	chown apache <lms-path>/plugins/LMSJamboxPlugin/tmp
+5) W CentOS 7 lub 8 ustawiamy odpowiednie zasady etykietowania SELinux katalogu "tmp"
+wtyczki, np:
+	semanage fcontext -a -t httpd_sys_rw_content_t "<lms-path>/plugins/LMSJamboxPlugin/tmp(/.*)?"
+	restorecon -R <lms-path>/plugins/LMSJamboxPlugin/tmp
+
+KONFIGURACJA
+
+Dane rejestracyjne platformy Jambox są przechowywane w ustawieniach LMS:
+jambox.username
+jambox.password (hasło może być wpisane jawnym tekstem lub powinno być zakodowane MD5
+	w formacie tekstowym, szesnastkowym, np. poleceniem: echo -ne "hasło" |md5sum)
+jambox.server (domyślnie: https://sms.sgtsa.pl/sms/xmlrpc)
+
+Inne ustawienia:
+jambox.http_timeout (domyślnie: 10 [sekund])
+jambox.long_timeout (domyślnie: 30 [sekund]) - maksymalny czas przez jaki oczekujemy
+	na odpowiedź serwera API przy pobieraniu zdarzeń billingowych
+jambox.fake_tariffid (domyślnie: brak) - wskazanie identyfikatora istniejącej taryfy, która będzie ustawiana
+	jako powiązana dla nowo tworzonych pozycji faktur (przydatne przy raportach przychodów UKE)
+jambox.billing_event_filter (domyślnie: brak) - wyrażenie regularne, do którego dopasowywane są
+	z użyciem opisu zdarzenia billingowe, dla których mają zostać wygenerowanie obciążenia
+jambox.customer_export_confirmation_required (domyślnie: true) - czy po kliknięciu
+	przycisku "Eksport do SMS" wymagane jest potwierdzenie przez użytkownika
+
+SKRYPTY
+
+tvbillingimport.php - importuje wszystkie zdarzenia billingowe od 1-szego dnia
+	poprzedniego miesiąca do chwili obecnej (zakres możemy zmienić parametrami skryptu 
+	--start-date=YYYY/MM/DD oraz --end-date=YYYY/MM/DD).
+
+tvbilling.php - zależnie od ustawienia jambox.tvbilling_addinvoices
+	dodaje pozycje do już istniejących faktur (false - domyślnie) lub tworzy nowe
+	faktury z obciążeniami za telewizję (jeśli true).
+	Uwaga! Ten skrypt wyszukuje faktury jedynie w dniu bieżącym, chyba, że zmienimy
+	dzień parametrem skryptu --fakedate=YYYY/MM/DD. Skrypt ten odszukuje niefakturowane
+	zdarzenia billingowe tv pobrane skryptem tvbillingimport.php od 1-szego dnia
+	poprzedniego miesiąca do chwili obecnej.
+
+tvcustidupdate.php - pozwala zaktualizować id klientów pobranych z bazy SGT
+    w bazie klientów w LMS (aktualizacja pola 'tv_cust_number' w tabeli 'customers').
+    --customer-external-id - parametr pozwala wymusić dopasowanie klienta z LMS
+        do klienta w bazie SGT na podstawie PESEL i NIP klienta w bazie LMS.
+
+BLOKOWANIE/ODBLOKOWANIE
+
+Wtyczka rejestuje poprzez hooki bin/lms-notify.php dodatkową akcję "jambox-locks":
+a) dla kanału "block" - wykonywane są następujące czynności:
+- zawieszane jest naliczanie opłat za usługi TV na poziomie kartoteki klienta,
+- zawieszane są konta TV w systemie SGT/SMS (poprzez API),
+b) dla kanału "unblock" wykonywane są następujące czynności:
+- odwieszane jest naliczanie opłat za usługi TV na poziomie kartoteki klienta,
+- odwieszane są konta TV w systemie SGT/SMS (poprzez API).

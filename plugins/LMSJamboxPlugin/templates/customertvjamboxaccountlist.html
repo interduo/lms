@@ -1,0 +1,691 @@
+<tr id="jambox-account-panel" style="display:none;">
+	<td colspan="2" class="fall">
+		<table cellpadding="5" cellspacing="0" WIDTH="100%" class="lms-ui-tab-hourglass">
+		{if !empty($customertvjamboxaccounts)}
+			{foreach $customertvjamboxaccounts as $acc}
+				{if isset($total_price)}{$total_price = null}{/if}
+
+				{if $acc.acc_closed eq 0}
+					<tr>
+						<td>
+							<table cellpadding="5" cellspacing="0" width="100%">
+								<tr class="dark">
+									<td colspan="3">
+										<img src="img/{LMSJamboxPlugin::PLUGIN_DIRECTORY_NAME}/account.png">
+										&nbsp;Konto numer:
+										<a href="{$smsurl}customer/show/id/{$cust_data.cust_number|substr:-6}"
+											class="bold" style="text-decoration: underline;{if $acc.acc_active eq 0}background-color: red;{/if}">
+											{$cust_data.cust_number}/{$acc.account_id}
+										</a>
+										/
+										Adres: {$acc.cust_i_street} {$acc.cust_i_home_nr} {$acc.cust_i_flat}, {$acc.cust_i_postal_code} {$acc.cust_i_city}
+									</td>
+									<td colspan=10 class="text-right">
+										<a href="#tv-edit-account1{$acc.account_id}" class="hand" onclick="showOrHide('tv-edit-account{$acc.account_id}');">
+											<img src="img/edit.gif">
+											Edytuj
+										</a>
+										{if $acc.subscriptions|size == 0}
+											<a href="?m=customerinfo&id={$customerinfo.id}&account_del={$acc.account_id}" class="hand" onclick="return confirmLink(this, 'Czy na pewno chcesz usunąć konto?')">
+												<img src="img/cancel.gif">
+												Usuń
+											</a>
+										{else}
+											{if $acc.acc_active eq 0}
+												<a href="?m=customerinfo&id={$customerinfo.id}&account_unlock={$acc.account_id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wznowić usługi na tym koncie?')">
+													<img src="img/warningoff.gif">
+													Wznów usługi
+												</a>
+											{else if}
+												<a href="?m=customerinfo&id={$customerinfo.id}&account_lock={$acc.account_id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wstrzymać świadczenie usług na tym koncie? \nKlient będzie bilingowany mimo blokady.')">
+													<img src="img/warningon.gif">
+													Wstrzymaj usługi
+												</a>
+											{/if}
+										{/if}
+										{if $acc.acc_active eq 1}
+											<a href="#tv-add-packages0{$acc.account_id}" class="hand" onclick="showOrHide('tv-add-packages{$acc.account_id}');">
+												<img src="img/next.gif">
+												Dodaj usługę
+											</a>
+										{/if}
+									</td>
+								</tr>
+							</table>
+
+							<form name="formeditaccount{$acc.account_id}" id="formeditaccount{$acc.account_id}" method="post">
+							</form>
+							<div id="tv-edit-account{$acc.account_id}" style="display: none;">
+									<table cellpadding="5" cellspacing="0" style="width: 100%;">
+										<tr class="dark">
+											<td width="1%">
+												Ulica:
+											</td>
+											<td>
+												<input type="text" name="cust_i_street" id="cust_i_street[{$acc.account_id}]" value="{$acc.cust_i_street}" size="10"
+													form="formeditaccount{$acc.account_id}">
+											</td>
+											<td width="1%">
+												Nr:
+											</td>
+											<td>
+												<input type="text" name="cust_i_home_nr" value="{$acc.cust_i_home_nr}" size="3"
+													form="formeditaccount{$acc.account_id}">
+											</td>
+											<td width="1%">
+												Mieszkanie:
+											</td>
+											<td>
+												<input type="text" name="cust_i_flat" value="{$acc.cust_i_flat}" size="3"
+													form="formeditaccount{$acc.account_id}">
+											</td>
+											<td width="1%">
+												Kod:
+											</td>
+											<td>
+												<input type="text" name="cust_i_postal_code" id="cust_i_postal_code[{$acc.account_id}]" value="{$acc.cust_i_postal_code}" size="10"
+													form="formeditaccount{$acc.account_id}">
+											</td>
+											<td width="1%">
+												Miasto:
+											</td>
+											<td>
+												<input type="text" name="cust_i_city" id="cust_i_city[{$acc.account_id}]" value="{$acc.cust_i_city}" size="10"
+													form="formeditaccount{$acc.account_id}">
+											</td>
+											<td>
+												<a href="javascript:document.formeditaccount{$acc.account_id}.submit();" accesskey="S" style="float:right">
+													<img src="img/save.gif">
+													Zapisz
+												</a>
+											</td>
+										</tr>
+									</table>
+
+									<script>
+										new AutoSuggest(document.getElementById('formeditaccount{$acc.account_id}'),document.getElementById('cust_i_street[{$acc.account_id}]'),'?m=customeradd&ajax=1&mode=address&what=',0);
+										new AutoSuggest(document.getElementById('formeditaccount{$acc.account_id}'),document.getElementById('cust_i_postal_code[{$acc.account_id}]'),'?m=customeradd&ajax=1&mode=zip&what=',0);
+										new AutoSuggest(document.getElementById('formeditaccount{$acc.account_id}'),document.getElementById('cust_i_city[{$acc.account_id}]'),'?m=customeradd&ajax=1&mode=city&what=',0);
+									</script>
+
+									<input type="hidden" name="account_id" value="{$acc.account_id}"
+										form="formeditaccount{$acc.account_id}">
+									<input type="hidden" name="edit_account" value="1"
+										form="formeditaccount{$acc.account_id}">
+							</div>
+
+							<form name="formaddpackages{$acc.account_id}" id="formaddpackages{$acc.account_id}" method="post">
+							</form>
+							<div id="tv-add-packages{$acc.account_id}" style="display: none;">
+								{if empty($acc.can_add_package_list)}
+									<br>Brak dostępnych pakietów dla tego konta.<br><br>
+								{else}
+									<input type="hidden" value="1" name="acttype"
+										form="formaddpackages{$acc.account_id}">
+									<br><br>
+									Data aktywacji:
+									<input type="text" class="calendar"
+										id="pkglistdate{$acc.account_id}"
+										name="pkglistdate"
+										value="{$todaydate}"
+										onmouseover="return overlib('Wprowadź datę w formacie RRRR/MM/DD',HAUTO,VAUTO,OFFSETX,15,OFFSETY,15);" onmouseout="nd();"
+										size="10"
+										form="formaddpackages{$acc.account_id}">
+									{if $acc.subscriptions|size == 0}
+										&nbsp;&nbsp;&nbsp;
+										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=1;document.formaddpackages{$acc.account_id}.submit();"
+											accesskey="S" style="float:right">
+											<img src="img/save.gif">
+											Dodaj i aktywuj
+										</a>
+										&nbsp;&nbsp;&nbsp;
+										&nbsp;&nbsp;&nbsp;
+										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=0;document.formaddpackages{$acc.account_id}.submit();"
+											accesskey="S" style="float:right">
+											<img src="img/save.gif">
+											Dodaj nieaktywną
+										</a>
+										&nbsp;&nbsp;&nbsp;
+									{else}
+										&nbsp;&nbsp;&nbsp;
+										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=0;javascript:document.formaddpackages{$acc.account_id}.submit();" accesskey="S" style="float:right">
+											<img src="img/save.gif">
+											Dodaj
+										</a>
+										&nbsp;&nbsp;&nbsp;
+									{/if}
+									<a href="#tv-add-packages0{$acc.account_id}" style="float:right" class="hand" onclick="showOrHide('tv-add-packages{$acc.account_id}');">
+										<img src="img/cancel.gif">
+										Anuluj
+									</a>
+									&nbsp;&nbsp;&nbsp;
+									<table cellpadding="5" cellspacing="0" style="width: 100%;">
+										{foreach $acc.can_add_package_list as $type}
+											<tr>
+												<td colpan="10" class="bold">{$type.pkgt_name}</td>
+											</tr>
+											<tr class="dark">
+												<td style="width: 1%;"></td>
+												<td>Nazwa produktu</td>
+												<td>Sprzedawca</td>
+												<td>Opis produktu</td>
+											</tr>
+											{foreach $type.packages as $item}
+												<tr class="{cycle values="light,lucid"} highlight">
+													<td>
+														<span id="pkg_list[{$item.package_id}]"></span>
+														<input type="checkbox" name="pkglist[{$item.package_id}]"
+															{if in_array($item.package_id, $tocheck)} checked{/if}
+															form="formaddpackages{$acc.account_id}">
+													</td>
+													<td class="valign-top">{$item.pkg_name}</td>
+													<td class="valign-top">{$item.pkg_seller}<td>
+													<td class="valign-top">{$item.pkg_desc}</td>
+												</tr>
+											{/foreach}
+										{/foreach}
+									</table>
+									<br>
+									{if $acc.subscriptions|size == 0}
+										&nbsp;&nbsp;&nbsp;
+										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=1;document.formaddpackages{$acc.account_id}.submit();"
+											accesskey="S" style="float:right">
+											<img src="img/save.gif">
+											Dodaj i aktywuj
+										</a>
+										&nbsp;&nbsp;&nbsp;
+										&nbsp;&nbsp;&nbsp;
+										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=0;document.formaddpackages{$acc.account_id}.submit();"
+											accesskey="S" style="float:right">
+											<img src="img/save.gif">
+											Dodaj nieaktywną
+										</a>
+										&nbsp;&nbsp;&nbsp;
+									{else}
+										&nbsp;&nbsp;&nbsp;
+										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=0;javascript:document.formaddpackages{$acc.account_id}.submit();"
+											accesskey="S" style="float:right">
+											<img src="img/save.gif">
+											Dodaj
+										</a>
+										&nbsp;&nbsp;&nbsp;
+									{/if}
+									<br><br>
+									<input type="hidden" name="account_id" value="{$acc.account_id}"
+										form="formaddpackages{$acc.account_id}">
+									<input type="hidden" name="packagesadd" value="true"
+										form="formaddpackages{$acc.account_id}">
+								{/if}
+							</div>
+
+							<table cellpadding="5" cellspacing="0" style="width: 100%;">
+								<tr class="dark">
+									<td class="fbt nobr" style="width: 1%;">
+										Numer:
+									</td>
+									<td class="fbt bold">
+										Pakiet:
+									</td>
+									<td class="fbt bold">
+										{trans("Price:")}
+									</td>
+									<td class="fbt bold">
+										Data aktywacji:
+									</td>
+									<td class="fbt">
+										Data końca:
+									</td>
+									<td class="fbt nobr" style="width: 1%;">
+										Status:
+									</td>
+									<td class="fbt text-right">
+										Funkcje:
+									</td>
+								</tr>
+								{$now = date('Y-m-d')}
+								{foreach $acc.subscriptions as $item}
+									{cycle values="light,lucid" print=false}
+									{if (!$item.sub_valid_from || $item.sub_valid_from < $now) && (!$item.sub_valid_to || $item.sub_valid_to >= $now)}
+										{$active_subscription = true}
+									{else}
+										{$active_subscription = false}
+									{/if}
+									<tr class="{cycle} highlight {if !$active_subscription} tv-inactive-subscription{/if}" style="{if !$active_subscription}display: none;{/if}{if $item.sub_valid_to != null && $item.sub_valid_to < '2011-01-30'}color: gray;{/if}">
+										<td>
+											{$item.cust_order_id}
+										</td>
+										<td class="bold">
+											{$item.pkg_name}
+										</td>
+										<td class="bold">
+											{if isset($item.price)}{$item.price|money_format}{if !isset($total_price)}{$total_price = $item.price}{else}{$total_price = $total_price + $item.price}{/if}{else}-{/if}
+										</td>
+										<td class="bold">
+											{$item.sub_valid_from}
+										</td>
+										<td>
+											{$item.sub_valid_to}
+										</td>
+										<td>
+											{if $item.order_status_id eq 1}Wydaj&nbsp;STB{/if}
+											{if $item.order_status_id eq 2}Oczekuje&nbsp;na&nbsp;instalację{/if}
+											{if $item.order_status_id eq 3}Zainstalowana{/if}
+										</td>
+										<td class="text-right">
+
+											{if $item.sub_valid_to != null}
+												<!--<a href="">Anuluj <img src="img/cancel.gif" alt="[ Anuluj terminację ]"></a>-->
+											{/if}
+
+											{if $item.sub_valid_to == null}
+
+												{if $item.order_status_id eq 3}
+													<a href="#tv-terminate-{$item.cust_order_id}" class="hand" onclick="showOrHide('tv-terminate-{$item.cust_order_id}');">
+														<img src="img/cancel.gif">
+														Terminuj
+													</a>
+													<div id="tv-terminate-{$item.cust_order_id}" style="display: none;">
+														<form method="post" id="tvterminate{$item.cust_order_id}" name="tvterminate{$item.cust_order_id}">
+														</form>
+														Data:
+														<input type="text" class="calendar"
+															name="term_date"
+															id="term_date{$item.cust_order_id}"
+															value="{$todaydate}"
+															onmouseover="return overlib('Wprowadź datę w formacie RRRR/MM/DD.',HAUTO,VAUTO,OFFSETX,15,OFFSETY,15);"
+															onmouseout="nd();"
+															size="10"
+															form="tvterminate{$item.cust_order_id}">
+														<br>
+														Opcjonalnie
+														<br>
+														Kwota kary:
+														<input type="text" name="term_fee" value=""
+															size="4"
+															form="tvterminate{$item.cust_order_id}">
+														<br>
+														Powód terminacji:
+														<br>
+														<input type="text" name="term_desc" value="" size="20"
+															form="tvterminate{$item.cust_order_id}">
+														<br>
+														<input type="hidden" name="cust_order_id" value="{$item.cust_order_id}"
+															form="tvterminate{$item.cust_order_id}">
+														<input type="hidden" name="subscription_terminate" value="{$item.subscription_id}"
+															form="tvterminate{$item.cust_order_id}">
+														<input type="hidden" name="subscription_id" value="{$item.subscription_id}"
+															form="tvterminate{$item.cust_order_id}">
+														<input type="hidden" name="account_id" value="{$acc.account_id}"
+															form="tvterminate{$item.cust_order_id}">
+														<a href="#tv-edit-account"
+															class="hand"
+															onclick="showOrHide('tv-terminate-{$item.cust_order_id}');">
+															Anuluj
+														</a>
+														&nbsp;&nbsp;&nbsp;
+														<a href="javascript:document.tvterminate{$item.cust_order_id}.submit();" accesskey="S" style="float:right">
+															<img src="img/save.gif">
+															OK
+														</a>
+													</div>
+
+													{if isset($item.pkg_for_upgrade.packages)}
+														<a href="#tv-upgrade-packages{$item.cust_order_id}" class="hand" onclick="showOrHide('tv-upgrade-packages{$item.cust_order_id}');">
+															<img src="img/up.gif">
+															Upgrade pakietu
+														</a>
+													{/if}
+
+													{if $item.pkg_extra}
+														<a href="#tv-extra-packages{$item.cust_order_id}" class="hand" onclick="showOrHide('tv-extra-packages{$item.cust_order_id}');">
+															<img src="img/{LMSJamboxPlugin::PLUGIN_DIRECTORY_NAME}/gift.gif">
+															Wydaj prezent
+														</a>
+													{/if}
+
+												{/if}
+
+												{if $item.order_status_id eq 2}
+													<!--<a href="">Anuluj usługę <img src="img/cancel.gif" alt="[ Anuluj usługę ]"></a>-->
+												{/if}
+
+												{if $item.order_status_id eq 2}
+													<a href="?m=customerinfo&id={$customerinfo.id}&account_id={$acc.account_id}&activate={$item.subscription_id}" onclick="return confirmLink(this, 'Czy na pewno chcesz aktywować usługę? \nTa operacja ma skutek finansowy, klient będzie bilingowany od dnia po dacie aktywacji.')">
+														<img src="img/confirm.gif">
+														Aktywuj
+													</a>
+												{/if}
+
+												{if $item.stb_left > 0 }
+													<a href="#tv-add-stb{$item.cust_order_id}" class="hand" onclick="showOrHide('tv-add-stb{$item.cust_order_id}');">
+														<img src="img/node_on.gif">
+														Wydaj STB
+													</a>
+												{/if}
+
+											{/if}
+										</td>
+									</tr>
+
+									<!--  Upgrade pakietu -->
+									<form name="formupgradepackage{$item.subscription_id}" id="formupgradepackage{$item.subscription_id}" method="post">
+									</form>
+									<tr{if !$active_subscription} class="tv-inactive-subscription" style="display: none;"{/if}>
+										<td colspan=11 align=left>
+											<div id="tv-upgrade-packages{$item.cust_order_id}" style="display: none;">
+												<table width="100%">
+													<tr class="dark"><td colspan=2>Tę usługę możesz upgrade'ować</td></tr>
+														{foreach from=$item.pkg_for_upgrade.packages item = package}
+															<tr class="{cycle values="light"} highlight">
+																<td>
+																	<input type="radio" name="new_package_id"
+																		id="new_package_id_{$item.subscription_id}{$package.package_id}"
+																		value="{$package.package_id}"
+																		form="formupgradepackage{$item.subscription_id}">
+																</td>
+																<td>
+																	<label for="new_package_id_{$item.subscription_id}{$package.package_id}"><strong>{$package.pkg_name}</strong> {$package.pkg_desc}</label>
+																</td>
+															</tr>
+															{foreach $package.upgrade_dates as $date}
+																<tr>
+																	<td colspan="2" class="text-right">
+																		<label>
+																			<input type="radio" name="new_package_date"
+																				value="{$date.upgrade_date}"
+																				form="formupgradepackage{$item.subscription_id}">
+																			Data przejścia: {$date.upgrade_date}
+																		</label>
+																		Kwota kary brutto:
+																		<strong>{$date.termination_fee.fee_cust_gross|default:0}</strong>
+																		Kwota kary B2B netto za zerwanie umowy (zostanie doliczona do najbliższego raportu):
+																		<strong>{$date.termination_fee.fee_b2b_netto|default:0}</strong>
+																	</td>
+																</tr>
+															{/foreach}
+														{/foreach}
+
+														<tr class="{cycle values="light"} highlight">
+															<td colspan="2">
+																<input type="hidden" name="cust_number" value="{$cust_data.cust_number}"
+																	form="formupgradepackage{$item.subscription_id}">
+																<input type="hidden" name="subscription_id" value="{$item.subscription_id}"
+																	form="formupgradepackage{$item.subscription_id}">
+																<input type="hidden" name="formupgradepackage" value="1"
+																	form="formupgradepackage{$item.subscription_id}">
+																<a href="javascript:document.formupgradepackage{$item.subscription_id}.submit();" accesskey="S" style="float:right">
+																	<img src="img/save.gif">
+																	Zapisz
+																</a>
+															</td>
+														</tr>
+												</table>
+											</div>
+										</td>
+									</tr>
+
+									{if $item.pkg_extra}
+										<form name="formaddextrapackage{$item.subscription_id}" id="formaddextrapackage{$item.subscription_id}" method="post">
+										</form>
+										<!-- Pakiety prezenty -->
+										<tr{if !$active_subscription} class="tv-inactive-subscription" style="display: none;"{/if}>
+											<td colspan="11" class="text-left">
+												<div id="tv-extra-packages{$item.cust_order_id}" style="display: none;">
+													<table width=100%>
+														<tr class="dark">
+															<td colspan=2>Do tej usługi możesz wydać pakiet prezent:</td>
+														</tr>
+														{foreach $item.pkg_extra as $pkg_extra}
+															<tr class="{cycle values="light,lucid"}" onmouseover="addClass(this, 'highlight')" onmouseout="removeClass(this, 'highlight')">
+																<td colspan=2>
+																	<label>
+																		<input type="radio" name="extra_package_id"
+																			id="extra_package_id_{$item.subscription_id}{$pkg_extra.package_id}"
+																			value="{$pkg_extra.package_id}"
+																			form="formaddextrapackage{$item.subscription_id}">
+																		<strong>{$pkg_extra.pkg_name}</strong>
+																		<br>
+																		{$pkg_extra.pkg_desc}
+																	</label>
+																</td>
+															</tr>
+														{/foreach}
+														<tr class="lucid">
+															<td colspan="2">
+																<input type="hidden" name="cust_number" value="{$cust_data.cust_number}"
+																	form="formaddextrapackage{$item.subscription_id}">
+																<input type="hidden" name="subscription_id" value="{$item.subscription_id}"
+																	form="formaddextrapackage{$item.subscription_id}">
+																<input type="hidden" name="formaddextrapackage" value="1"
+																	form="formaddextrapackage{$item.subscription_id}">
+																<a href="javascript:document.formaddextrapackage{$item.subscription_id}.submit();" accesskey="S" style="float:right">
+																	<img src="img/save.gif">
+																	Zapisz
+																</a>
+															</td>
+														</tr>
+													</table>
+												</div>
+											</td>
+										</tr>
+									{/if}
+
+									<!--  -->
+									{if $item.stb_left > 0}
+										<form name="formaddstb{$item.cust_order_id}" id="formaddstb{$item.cust_order_id}" method="post">
+										</form>
+										<tr{if !$active_subscription} class="tv-inactive-subscription" style="display: none;"{/if}>
+											<td colspan="11" class="text-right">
+												<div id="tv-add-stb{$item.cust_order_id}" style="display: none;">
+													Do tego zamówienia możesz wydać {$item.stb_left} STB model {$item.pkg_additional_type}
+													<br><br>
+													MAC:
+													<input type="text" name="linkstb" id="linkstb{$item.cust_order_id}" value=""
+														form="formaddstb{$item.cust_order_id}">
+													VLAN:
+													<select name="subnet_id"
+														form="formaddstb{$item.cust_order_id}">
+														{foreach $subnetlist as $subnet}
+															<option value="{$subnet.subnet_id}">{$subnet.subnet_name}</option>
+														{/foreach}
+													</select>
+													<a href="javascript:document.formaddstb{$item.cust_order_id}.submit();" accesskey="S" style="float:right">
+														<img src="img/save.gif">
+														Zapisz
+													</a>
+													<input type="hidden" name="account_id" value="{$acc.account_id}"
+														form="formaddstb{$item.cust_order_id}">
+													<input type="hidden" name="cust_order_id" value="{$item.cust_order_id}"
+														form="formaddstb{$item.cust_order_id}">
+
+													<script>
+														new AutoSuggest(
+																document.getElementById('formaddstb{$item.cust_order_id}'),
+																document.getElementById('linkstb{$item.cust_order_id}'),
+																'?m=tvquicksearch&ajax=1&mode=customer&model={$item.pkg_additional_type}&what=',
+																1
+														);
+													</script>
+
+												</div>
+											</td>
+										</tr>
+									{/if}
+
+									{if $item.stb_count }
+										<tr{if !$active_subscription} class="tv-inactive-subscription" style="display: none;"{/if}>
+											<td></td>
+											<td colspan="11">
+												<table cellpadding="5" cellspacing="0" width="100%" {if $item.sub_valid_to != null && $item.sub_valid_to < '2011-01-30'}style="color: gray"{/if}>
+													<tr>
+														<td class="">Model:</td>
+														<td class="">MAC:</td>
+														<td class="">Serial:</td>
+														<td class="">IP:</td>
+														<td class="">Podsieć:</td>
+														<td class="text-right">Funkcje:</td>
+													</tr>
+													{foreach $item.stb_list as $stb}
+														<tr class="highlight">
+															<td>
+																{$stb.stb_model}
+															</td>
+															<td class="bold">
+																{$stb.stb_mac}
+															</td>
+															<td>
+																<a href="{$smsurl}stock/tracestb/stb/{$stb.stb_serial}">
+																	<img src="img/netdev_model.gif">
+																	{$stb.stb_serial}
+																</a>
+															</td>
+															<td>
+																{$stb.stb_ip}
+															</td>
+															<td class="stb-subnet">
+																<span class="stb-subnet-view">
+																	<span class="stb-subnet-name">{strip}
+																		{$stb.subnet_name|escape}
+																	{/strip}</span>
+																	{button type="link" icon="edit" tip="Change"
+																		data_mac=$stb.stb_mac
+																		data_subnetname=$stb.subnet_name
+																		class="stb-subnet-button stb-subnet-to-edit"
+																		data_action="edit"}
+																</span>
+																<span class="stb-subnet-edit" style="display: none;">
+																	<span class="stb-subnet-selection-container">
+																	</span>
+																	{button type="link" icon="save" tip="Save"
+																		data_mac=$stb.stb_mac
+																		class="stb-subnet-button stb-subnet-to-view"
+																		data_action="save"}
+																	{button type="link" icon="cancel" tip="Cancel"
+																		data_mac=$stb.stb_mac
+																		class="stb-subnet-button stb-subnet-to-view"
+																		data_action="cancel"}
+																</span>
+															</td>
+															<td class="text-right">
+																<a href="?m=customerinfo&id={$customerinfo.id}&unlink={$stb.stb_mac}&account_id={$acc.account_id}"
+																	onclick="return confirmLink(this, 'Czy na pewno chcesz zwrócić STB na magazyn?')">
+																	<img src="img/node_off.gif">
+																	Zwróć STB
+																</a>
+															</td>
+														</tr>
+													{/foreach}
+												</table>
+											</td>
+										</tr>
+									{/if}
+
+
+									{foreachelse}
+									<tr>
+										<td class="empty-table" colspan="7">
+											<p>Klient ma nie usług na tym koncie</p>
+										</td>
+									</tr>
+								{/foreach}
+
+								<tr class="dark">
+									<td class="ftop"></td>
+									<td class="ftop bold text-right">{trans("Total:")}</td>
+									<td colspan="5" class="ftop bold">{if isset($total_price)}{$total_price|money_format}{else}-{/if}</td>
+								</tr>
+							</table>
+						</td>
+					</tr>
+				{/if}
+
+					<script>
+						//if (getCookie('tv-add-packages{$acc.account_id}')=='1')
+						//document.getElementById('tv-add-packages{$acc.account_id}').style.display = 'block';
+					</script>
+
+				{if $toopen}
+					<script>
+						document.getElementById('{$toopen}').style.display = 'block';
+					</script>
+				{/if}
+			{foreachelse}
+				<tr>
+					<td class="empty-table" colspan="7">
+						<p>&nbsp;</p>
+						<p>Klient nie posiada kont</p>
+						<p>&nbsp;</p>
+					</td>
+				</tr>
+			{/foreach}
+		{else}
+			<tr>
+				<td class="empty-table" colspan="7">
+					<p>&nbsp;</p>
+					<p>Klient nie posiada kont</p>
+					<p>&nbsp;</p>
+				</td>
+			</tr>
+		{/if}
+		</table>
+	</td>
+</tr>
+
+<script>
+
+	$(function() {
+		$('.stb-subnet-button').click(function() {
+			var editMode = $(this).is('.stb-subnet-to-edit');
+			var stbSubnetContainer = $(this).closest('.stb-subnet');
+			var stbSubnetSelectionContainer = stbSubnetContainer.find('.stb-subnet-selection-container');
+
+			if (editMode) {
+
+				stbSubnetContainer.find('.stb-subnet-view').toggle(!editMode);
+
+				$.ajax('?m=customerinfo&id={$customerinfo.id}&oper=loadsubnetlist', {
+					method: 'POST',
+					data: {
+						subnetname: stbSubnetContainer.find('.stb-subnet-name').text()
+					},
+					dataType: 'html',
+					success: function(data) {
+						stbSubnetSelectionContainer.html(data)
+							.find('.stb-subnet-selection')
+							.change(function() {
+								$(this).removeClass('lms-ui-error');
+							});
+						stbSubnetContainer.find('.stb-subnet-edit').toggle(editMode);
+					}
+				});
+			} else if ($(this).is('[data-action="save"]')) {
+				$.ajax('?m=customerinfo&id={$customerinfo.id}&oper=subnetchange', {
+					method: 'POST',
+					data: {
+						mac: $(this).attr('data-mac'),
+						subnetid: stbSubnetSelectionContainer.find('.stb-subnet-selection').val()
+					},
+					dataType: 'json',
+					success: function(data) {
+						if (data.hasOwnProperty('error')) {
+							stbSubnetSelectionContainer.find('.stb-subnet-selection')
+								.addClass('lms-ui-error')
+								.removeAttr('data-tooltip')
+								.attr('title', data.error);
+						} else {
+							stbSubnetContainer.find('.stb-subnet-view').toggle(!editMode);
+							stbSubnetContainer.find('.stb-subnet-name').text(
+								stbSubnetSelectionContainer.find('.stb-subnet-selection').find('option:selected').text()
+							);
+							stbSubnetContainer.find('.stb-subnet-edit').toggle(editMode);
+						}
+					}
+				});
+			} else {
+				stbSubnetContainer.find('.stb-subnet-view').toggle(!editMode);
+				stbSubnetContainer.find('.stb-subnet-edit').toggle(editMode);
+			}
+		});
+	});
+
+</script>

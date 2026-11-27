@@ -1,0 +1,4 @@
+{if $cust_data.cust_number > 0}
+	Numer klienta: {$cust_data.cust_number}, jPIN: {$cust_data.cust_vod_pin}, tvPIN: {$cust_data.cust_master_pin}
+	<a href="#tv-edit-pin0" class="hand" onclick="showOrHide('tv-tr-edit');showOrHide('tv-edit-pin');">Edytuj piny {icon name="next"}</a>
+{/if}

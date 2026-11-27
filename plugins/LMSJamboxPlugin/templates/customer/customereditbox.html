@@ -1,0 +1,26 @@
+{block name="customer-consent-options" append}
+	<tr>
+		<td>
+			<label for="chktv_suspend_billing" class="consent-label">
+				wstrzymane fakturowanie za TV JAMBOX z SMS SGT
+				<br>
+				(zadziała od następnego fakturowania)
+			</label>
+		</td>
+		<td class="text-right">
+			<input type="checkbox" name="customerdata[tv_suspend_billing]"
+				id="chktv_suspend_billing" value="1"
+				{if $customerinfo.tv_suspend_billing} checked{/if}>
+		</td>
+	</tr>
+{/block}
+{block name="customereditbox-options" append}
+<TR>
+	<TD>
+		<label for="chktv_suspend_billing">{trans("Wstrzymane fakturowanie za TV JAMBOX z SMS SGT <br />(zadziała od następnego fakturowania):")}</label>
+	</TD>
+	<TD>
+		<INPUT TYPE="checkbox" NAME="customerdata[tv_suspend_billing]" ID="chktv_suspend_billing" VALUE="1"{if $customerinfo.tv_suspend_billing} checked{/if}>
+	</TD>
+</TR>
+{/block}
