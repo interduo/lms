@@ -192,7 +192,7 @@ $LMSTV->setDivision($divisionid);
 $suspended_customers = $DB->GetAllByKey(
     'SELECT id, tv_suspend_billing FROM customers
     WHERE tv_suspend_billing <> 0'
-    . ($divisionid ? ' AND divisionid = ' . $divisionid : ''),
+    . ($divisionid ? ' AND divisionid = ' . intval($divisionid) : ''),
     'id'
 );
 
