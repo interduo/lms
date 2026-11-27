@@ -39,7 +39,7 @@
 			<option value="VIP1003" {if $show_mode eq ""}selected{/if}>VIP1003</option>
 			</select>
 			<input type="hidden" name="m" id="m" value="tvstbadd">
-			<a href="javascript:document.addstb.submit();" accesskey="S">Zapisz <img src="img/save.gif" alt=""></a>
+			<a href="javascript:document.addstb.submit();" accesskey="S">Zapisz {icon name="save"}</a>
 		</form>
 		</div>
 		
@@ -60,14 +60,14 @@
 	</tr>		
 	<tr class="fall">
 		<td>&nbsp;</td>
-		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=id&direction={if $direction eq "asc" && $order eq "id"}desc{/if}">ID:</A></B> {if $order eq "id"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
-		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=stb_mac&direction={if $direction eq "asc" && $order eq "stb_mac"}desc{/if}">MAC:</A></B> {if $order eq "stb_mac"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
-		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=stb_serial&direction={if $direction eq "asc" && $order eq "stb_serial"}desc{/if}">Serial:</A></B> {if $order eq "stb_serial"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
-		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=stb_model&direction={if $direction eq "asc" && $order eq "stb_model"}desc{/if}">Model:</A></B> {if $order eq "stb_model"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
-		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=stb_usage&direction={if $direction eq "asc" && $order eq "stb_usage"}desc{/if}">Lokacja:</A></B> {if $order eq "stb_usage"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
-		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=stb_ip&direction={if $direction eq "asc" && $order eq "stb_ip"}desc{/if}">IP:</A></B> {if $order eq "stb_ip"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
-		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=cust_number&direction={if $direction eq "asc" && $order eq "cust_number"}desc{/if}">Klient w SMS:</A></B> {if $order eq "cust_number"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
-		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=customerid&direction={if $direction eq "asc" && $order eq "customerid"}desc{/if}">Klient w LMS:</A></B> {if $order eq "customerid"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
+		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=id&direction={if $direction eq "asc" && $order eq "id"}desc{/if}">ID:</A></B> {if $order eq "id"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
+		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=stb_mac&direction={if $direction eq "asc" && $order eq "stb_mac"}desc{/if}">MAC:</A></B> {if $order eq "stb_mac"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
+		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=stb_serial&direction={if $direction eq "asc" && $order eq "stb_serial"}desc{/if}">Serial:</A></B> {if $order eq "stb_serial"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
+		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=stb_model&direction={if $direction eq "asc" && $order eq "stb_model"}desc{/if}">Model:</A></B> {if $order eq "stb_model"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
+		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=stb_usage&direction={if $direction eq "asc" && $order eq "stb_usage"}desc{/if}">Lokacja:</A></B> {if $order eq "stb_usage"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
+		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=stb_ip&direction={if $direction eq "asc" && $order eq "stb_ip"}desc{/if}">IP:</A></B> {if $order eq "stb_ip"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
+		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=cust_number&direction={if $direction eq "asc" && $order eq "cust_number"}desc{/if}">Klient w SMS:</A></B> {if $order eq "cust_number"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
+		<td><a href="?m={$layout.module}&show_mode={$show_mode}&order=customerid&direction={if $direction eq "asc" && $order eq "customerid"}desc{/if}">Klient w LMS:</A></B> {if $order eq "customerid"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
 		<td class="text-right">Funkcje:</td>
 	</tr>
 	</THEAD>
@@ -77,25 +77,25 @@
 		<TD class="fleft">&nbsp;</TD>
 		<TD class="valign-top bold">{$item.stb_id}</TD>
 		<TD class="valign-top">{$item.stb_mac}</TD>
-		<TD class="valign-top bold"><a href="{$smsurl}stock/tracestb/stb/{$item.stb_serial}">{$item.stb_serial} <img src="img/node_on.png" alt="[ STB w SMS ]"></a></TD>
+		<TD class="valign-top bold"><a href="{$smsurl}stock/tracestb/stb/{$item.stb_serial}">{$item.stb_serial} {icon name="nodeon"}</a></TD>
 		<TD class="valign-top">{$item.stb_model}</TD>
 		<TD class="valign-top">{$item.stb_usage}</TD>
 		<TD class="valign-top">{$item.stb_ip}</TD>
 		<TD class="valign-top bold">
 			{if $item.stb_usage eq 'customer'}
-			<a href="{$smsurl}customer/show/id/{$item.cust_number|substr:-6}">{$item.cust_number} <img src="img/customer.gif" alt="[ Klient w SMS ]"></a>
+			<a href="{$smsurl}customer/show/id/{$item.cust_number|substr:-6}">{$item.cust_number} {icon name="customer"}</a>
 			{/if}
 		</TD>
 		<TD class="valign-top bold">
 			{if $item.stb_usage eq 'customer'}
-			<a href="?m=customerinfo&id={$item.customerid}">{$item.customerid} <img src="img/customer.gif" alt="[ Klient w LMS ]"></a>
+			<a href="?m=customerinfo&id={$item.customerid}">{$item.customerid} {icon name="customer"}</a>
 			{/if}
 		</TD>
 		<TD class="fright valign-top text-right">
 			{if $item.stb_usage eq 'stock'}
-			<a href="?m=tvstblist&show_mode={$show_mode}&rem={$item.stb_mac}">Usuń z bazy <img src="img/delete.gif" alt="[ Usuń z bazy ]"></a>
+			<a href="?m=tvstblist&show_mode={$show_mode}&rem={$item.stb_mac}">Usuń z bazy {icon name="delete"}</a>
 			{/if}
-			<a href="{$smsurl}stock/tracestb/stb/{$item.stb_serial}">Testuj STB <img src="img/netdev_model.gif" alt="[ Testuj STB w SMS ]"></a>
+			<a href="{$smsurl}stock/tracestb/stb/{$item.stb_serial}">Testuj STB {icon name="hardware"}</a>
 		</TD>
 	</TR>
 	{/foreach}

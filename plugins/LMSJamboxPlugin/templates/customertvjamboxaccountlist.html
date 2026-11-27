@@ -1,6 +1,6 @@
 <tr id="jambox-account-panel" style="display:none;">
-	<td colspan="2" class="fall">
-		<table cellpadding="5" cellspacing="0" WIDTH="100%" class="lms-ui-tab-hourglass">
+	<td colspan="2" class="lms-ui-tab-table">
+		<table class="lmsbox-innerp" cellpadding="0" cellspacing="0" width="100%">
 		{if !empty($customertvjamboxaccounts)}
 			{foreach $customertvjamboxaccounts as $acc}
 				{if isset($total_price)}{$total_price = null}{/if}
@@ -8,10 +8,10 @@
 				{if $acc.acc_closed eq 0}
 					<tr>
 						<td>
-							<table cellpadding="5" cellspacing="0" width="100%">
+							<table class="lmsbox-innerp" cellpadding="0" cellspacing="0" width="100%">
 								<tr class="dark">
 									<td colspan="3">
-										<img src="img/{LMSJamboxPlugin::PLUGIN_DIRECTORY_NAME}/account.png">
+										{icon name="user"}
 										&nbsp;Konto numer:
 										<a href="{$smsurl}customer/show/id/{$cust_data.cust_number|substr:-6}"
 											class="bold" style="text-decoration: underline;{if $acc.acc_active eq 0}background-color: red;{/if}">
@@ -22,30 +22,30 @@
 									</td>
 									<td colspan=10 class="text-right">
 										<a href="#tv-edit-account1{$acc.account_id}" class="hand" onclick="showOrHide('tv-edit-account{$acc.account_id}');">
-											<img src="img/edit.gif">
+											{icon name="edit"}
 											Edytuj
 										</a>
 										{if $acc.subscriptions|size == 0}
 											<a href="?m=customerinfo&id={$customerinfo.id}&account_del={$acc.account_id}" class="hand" onclick="return confirmLink(this, 'Czy na pewno chcesz usunąć konto?')">
-												<img src="img/cancel.gif">
+												{icon name="delete"}
 												Usuń
 											</a>
 										{else}
 											{if $acc.acc_active eq 0}
 												<a href="?m=customerinfo&id={$customerinfo.id}&account_unlock={$acc.account_id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wznowić usługi na tym koncie?')">
-													<img src="img/warningoff.gif">
+													{icon name="unlock"}
 													Wznów usługi
 												</a>
 											{else if}
 												<a href="?m=customerinfo&id={$customerinfo.id}&account_lock={$acc.account_id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wstrzymać świadczenie usług na tym koncie? \nKlient będzie bilingowany mimo blokady.')">
-													<img src="img/warningon.gif">
+													{icon name="warning"}
 													Wstrzymaj usługi
 												</a>
 											{/if}
 										{/if}
 										{if $acc.acc_active eq 1}
 											<a href="#tv-add-packages0{$acc.account_id}" class="hand" onclick="showOrHide('tv-add-packages{$acc.account_id}');">
-												<img src="img/next.gif">
+												{icon name="next"}
 												Dodaj usługę
 											</a>
 										{/if}
@@ -56,7 +56,7 @@
 							<form name="formeditaccount{$acc.account_id}" id="formeditaccount{$acc.account_id}" method="post">
 							</form>
 							<div id="tv-edit-account{$acc.account_id}" style="display: none;">
-									<table cellpadding="5" cellspacing="0" style="width: 100%;">
+									<table cellpadding="0" cellspacing="0" style="width: 100%;">
 										<tr class="dark">
 											<td width="1%">
 												Ulica:
@@ -95,7 +95,7 @@
 											</td>
 											<td>
 												<a href="javascript:document.formeditaccount{$acc.account_id}.submit();" accesskey="S" style="float:right">
-													<img src="img/save.gif">
+													{icon name="save"}
 													Zapisz
 												</a>
 											</td>
@@ -135,31 +135,31 @@
 										&nbsp;&nbsp;&nbsp;
 										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=1;document.formaddpackages{$acc.account_id}.submit();"
 											accesskey="S" style="float:right">
-											<img src="img/save.gif">
+											{icon name="save"}
 											Dodaj i aktywuj
 										</a>
 										&nbsp;&nbsp;&nbsp;
 										&nbsp;&nbsp;&nbsp;
 										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=0;document.formaddpackages{$acc.account_id}.submit();"
 											accesskey="S" style="float:right">
-											<img src="img/save.gif">
+											{icon name="save"}
 											Dodaj nieaktywną
 										</a>
 										&nbsp;&nbsp;&nbsp;
 									{else}
 										&nbsp;&nbsp;&nbsp;
 										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=0;javascript:document.formaddpackages{$acc.account_id}.submit();" accesskey="S" style="float:right">
-											<img src="img/save.gif">
+											{icon name="save"}
 											Dodaj
 										</a>
 										&nbsp;&nbsp;&nbsp;
 									{/if}
 									<a href="#tv-add-packages0{$acc.account_id}" style="float:right" class="hand" onclick="showOrHide('tv-add-packages{$acc.account_id}');">
-										<img src="img/cancel.gif">
+										{icon name="delete"}
 										Anuluj
 									</a>
 									&nbsp;&nbsp;&nbsp;
-									<table cellpadding="5" cellspacing="0" style="width: 100%;">
+									<table cellpadding="0" cellspacing="0" style="width: 100%;">
 										{foreach $acc.can_add_package_list as $type}
 											<tr>
 												<td colspan="10" class="bold">{$type.pkgt_name}</td>
@@ -190,14 +190,14 @@
 										&nbsp;&nbsp;&nbsp;
 										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=1;document.formaddpackages{$acc.account_id}.submit();"
 											accesskey="S" style="float:right">
-											<img src="img/save.gif">
+											{icon name="save"}
 											Dodaj i aktywuj
 										</a>
 										&nbsp;&nbsp;&nbsp;
 										&nbsp;&nbsp;&nbsp;
 										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=0;document.formaddpackages{$acc.account_id}.submit();"
 											accesskey="S" style="float:right">
-											<img src="img/save.gif">
+											{icon name="save"}
 											Dodaj nieaktywną
 										</a>
 										&nbsp;&nbsp;&nbsp;
@@ -205,7 +205,7 @@
 										&nbsp;&nbsp;&nbsp;
 										<a href="javascript:document.formaddpackages{$acc.account_id}.acttype.value=0;javascript:document.formaddpackages{$acc.account_id}.submit();"
 											accesskey="S" style="float:right">
-											<img src="img/save.gif">
+											{icon name="save"}
 											Dodaj
 										</a>
 										&nbsp;&nbsp;&nbsp;
@@ -218,7 +218,7 @@
 								{/if}
 							</div>
 
-							<table cellpadding="5" cellspacing="0" style="width: 100%;">
+							<table cellpadding="0" cellspacing="0" style="width: 100%;">
 								<tr class="dark">
 									<td class="fbt nobr" style="width: 1%;">
 										Numer:
@@ -274,14 +274,14 @@
 										<td class="text-right">
 
 											{if $item.sub_valid_to != null}
-												<!--<a href="">Anuluj <img src="img/cancel.gif" alt="[ Anuluj terminację ]"></a>-->
+												<!--<a href="">Anuluj {icon name="delete"}</a>-->
 											{/if}
 
 											{if $item.sub_valid_to == null}
 
 												{if $item.order_status_id eq 3}
 													<a href="#tv-terminate-{$item.cust_order_id}" class="hand" onclick="showOrHide('tv-terminate-{$item.cust_order_id}');">
-														<img src="img/cancel.gif">
+														{icon name="delete"}
 														Terminuj
 													</a>
 													<div id="tv-terminate-{$item.cust_order_id}" style="display: none;">
@@ -324,21 +324,21 @@
 														</a>
 														&nbsp;&nbsp;&nbsp;
 														<a href="javascript:document.tvterminate{$item.cust_order_id}.submit();" accesskey="S" style="float:right">
-															<img src="img/save.gif">
+															{icon name="save"}
 															OK
 														</a>
 													</div>
 
 													{if isset($item.pkg_for_upgrade.packages)}
 														<a href="#tv-upgrade-packages{$item.cust_order_id}" class="hand" onclick="showOrHide('tv-upgrade-packages{$item.cust_order_id}');">
-															<img src="img/up.gif">
+															{icon name="ascending"}
 															Upgrade pakietu
 														</a>
 													{/if}
 
 													{if $item.pkg_extra}
 														<a href="#tv-extra-packages{$item.cust_order_id}" class="hand" onclick="showOrHide('tv-extra-packages{$item.cust_order_id}');">
-															<img src="img/{LMSJamboxPlugin::PLUGIN_DIRECTORY_NAME}/gift.gif">
+															{icon name="fa fa-gift"}
 															Wydaj prezent
 														</a>
 													{/if}
@@ -346,19 +346,19 @@
 												{/if}
 
 												{if $item.order_status_id eq 2}
-													<!--<a href="">Anuluj usługę <img src="img/cancel.gif" alt="[ Anuluj usługę ]"></a>-->
+													<!--<a href="">Anuluj usługę {icon name="delete"}</a>-->
 												{/if}
 
 												{if $item.order_status_id eq 2}
 													<a href="?m=customerinfo&id={$customerinfo.id}&account_id={$acc.account_id}&activate={$item.subscription_id}" onclick="return confirmLink(this, 'Czy na pewno chcesz aktywować usługę? \nTa operacja ma skutek finansowy, klient będzie bilingowany od dnia po dacie aktywacji.')">
-														<img src="img/confirm.gif">
+														{icon name="confirm"}
 														Aktywuj
 													</a>
 												{/if}
 
 												{if $item.stb_left > 0 }
 													<a href="#tv-add-stb{$item.cust_order_id}" class="hand" onclick="showOrHide('tv-add-stb{$item.cust_order_id}');">
-														<img src="img/node_on.gif">
+														{icon name="nodeon"}
 														Wydaj STB
 													</a>
 												{/if}
@@ -414,7 +414,7 @@
 																<input type="hidden" name="formupgradepackage" value="1"
 																	form="formupgradepackage{$item.subscription_id}">
 																<a href="javascript:document.formupgradepackage{$item.subscription_id}.submit();" accesskey="S" style="float:right">
-																	<img src="img/save.gif">
+																	{icon name="save"}
 																	Zapisz
 																</a>
 															</td>
@@ -459,7 +459,7 @@
 																<input type="hidden" name="formaddextrapackage" value="1"
 																	form="formaddextrapackage{$item.subscription_id}">
 																<a href="javascript:document.formaddextrapackage{$item.subscription_id}.submit();" accesskey="S" style="float:right">
-																	<img src="img/save.gif">
+																	{icon name="save"}
 																	Zapisz
 																</a>
 															</td>
@@ -490,7 +490,7 @@
 														{/foreach}
 													</select>
 													<a href="javascript:document.formaddstb{$item.cust_order_id}.submit();" accesskey="S" style="float:right">
-														<img src="img/save.gif">
+														{icon name="save"}
 														Zapisz
 													</a>
 													<input type="hidden" name="account_id" value="{$acc.account_id}"
@@ -516,7 +516,7 @@
 										<tr{if !$active_subscription} class="tv-inactive-subscription" style="display: none;"{/if}>
 											<td></td>
 											<td colspan="11">
-												<table cellpadding="5" cellspacing="0" width="100%" {if $item.sub_valid_to != null && $item.sub_valid_to < '2011-01-30'}style="color: gray"{/if}>
+												<table cellpadding="0" cellspacing="0" width="100%" {if $item.sub_valid_to != null && $item.sub_valid_to < '2011-01-30'}style="color: gray"{/if}>
 													<tr>
 														<td class="">Model:</td>
 														<td class="">MAC:</td>
@@ -535,7 +535,7 @@
 															</td>
 															<td>
 																<a href="{$smsurl}stock/tracestb/stb/{$stb.stb_serial}">
-																	<img src="img/netdev_model.gif">
+																	{icon name="hardware"}
 																	{$stb.stb_serial}
 																</a>
 															</td>
@@ -569,7 +569,7 @@
 															<td class="text-right">
 																<a href="?m=customerinfo&id={$customerinfo.id}&unlink={$stb.stb_mac}&account_id={$acc.account_id}"
 																	onclick="return confirmLink(this, 'Czy na pewno chcesz zwrócić STB na magazyn?')">
-																	<img src="img/node_off.gif">
+																	{icon name="nodeoff"}
 																	Zwróć STB
 																</a>
 															</td>

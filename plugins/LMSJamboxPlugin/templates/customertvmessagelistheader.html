@@ -1,5 +1,5 @@
 <td>
-	<img src="img/mailsms.gif" alt="" class="lms-ui-sortable-handle">
+	{icon name="message" class="lms-ui-sortable-handle"}
 	<span class="bold">Wiadomości wysłane na TV</span>
 	{if $limit}
 		({t a=$limit}last $a messages{/t})
@@ -7,5 +7,5 @@
 </td>
 <td class="text-right nobr">
 	<a href="?m=tvmessagessend&customerid={$customerinfo.id}">{trans("New Message")} &raquo;</a>
-	<a href="?m=customerinfo&id={$customerinfo.id}&meldinger_delete_all={$customerinfo.id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wykasować wszystkie wiadomości temu klientowi?')">Usuń wszystkie <img src="img/cancel.gif"></A>
+	<a href="?m=customerinfo&id={$customerinfo.id}&meldinger_delete_all={$customerinfo.id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wykasować wszystkie wiadomości temu klientowi?')">Usuń wszystkie {icon name="delete"}</A>
 </td>

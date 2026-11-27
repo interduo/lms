@@ -1,7 +1,7 @@
 {if $cust_data.cust_number > 0}
 <div id="tv-edit-pin" style="display: none;">
 	<form action="" name="formeditpin" method="post">
-		<table cellpadding="5" cellspacing="0" WIDTH="100%">
+		<table cellpadding="0" cellspacing="0" WIDTH="100%">
 			<tr class="dark">
 				<td width="80%"></td>
 				<td width="1%">jPIN:</td>
@@ -10,7 +10,7 @@
 				<td><INPUT type="TEXT" name="cust_master_pin" value="{$cust_data.cust_master_pin}" SIZE="4"></td>
 				<td width="250px" class="nobr">
 					<a href="javascript:document.formeditpin.submit();" accesskey="S" style="float:right">
-						<img src="img/save.gif">&nbsp;Zapisz
+						{icon name="save"}&nbsp;Zapisz
 					</a>
 				</td>
 			</tr>
@@ -21,7 +21,7 @@
 
 <div id="tv-add-account" style="display: none;">
 <form action="" name="formaddaccount" id="formaddaccount" method="post">
-	<table cellpadding="5" cellspacing="0" WIDTH="100%">
+	<table cellpadding="0" cellspacing="0" WIDTH="100%">
 		<tr class="dark">
 			<td width="1%">Ulica:</td>
 			<td><INPUT type="TEXT" name="cust_i_street" id="cust_i_street[0]" value="{$customerinfo.street}" SIZE="10"></td>
@@ -35,7 +35,7 @@
 			<td><INPUT type="TEXT" name="cust_i_city" id="cust_i_city[0]" value="{$customerinfo.city}" SIZE="10"></td>
 			<td>
 				<a href="javascript:document.formaddaccount.submit();" accesskey="S" style="float:right">
-					<img src="img/save.gif">&nbsp;Zapisz
+					{icon name="save"}&nbsp;Zapisz
 				</a>
 			</td>
 		</tr>

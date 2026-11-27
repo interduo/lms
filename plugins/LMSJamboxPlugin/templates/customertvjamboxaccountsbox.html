@@ -28,7 +28,7 @@
 	<tr id="jambox-account-header" class="hand lmsbox-titlebar" data-lmsbox-content="jambox-account-panel">
 		<td class="bold">
 			<a name="tvaccountbox"></a>
-			<img src="img/{LMSJamboxPlugin::PLUGIN_DIRECTORY_NAME}/tv_icon.png" alt="" class="lms-ui-sortable-handle">
+			{icon name="tv" class="lms-ui-sortable-handle"}
 			<span id="jambox-account-panel-summary">
 				{t a='?'}Konta TV ($a){if $accblockednum > 0}<span style="color: red;"> ({$accblockednum} wstrzymane)</span>{/if}:{/t}
 			</span>
@@ -98,6 +98,17 @@
 				}
 			})
 		}
+
+		$(document).on('click', '.tv-show-pins', function(e) {
+			e.preventDefault();
+			var jpin = $(this).attr('data-jpin');
+			var tvpin = $(this).attr('data-tvpin');
+			alertDialog({
+				title: $t('<!jambox>Customer PINs'),
+				message: 'jPIN: <strong>' + $('<div>').text(jpin).html()
+					+ '</strong><br>tvPIN: <strong>' + $('<div>').text(tvpin).html() + '</strong>'
+			}, this);
+		});
 
 		if ($('#jambox-account-panel').is(':visible')) {
 			loadAccountList();

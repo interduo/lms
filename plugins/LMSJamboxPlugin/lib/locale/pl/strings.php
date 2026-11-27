@@ -8,6 +8,9 @@ $_LANG['Enter STB mac address and press Enter'] = 'Wprowadź adres mac STB i nac
 
 $_LANG['<!jambox>Show inactive subscriptions'] = 'Pokaż nieaktywne usługi';
 $_LANG['<!jambox>Hide inactive subscriptions'] = 'Ukryj nieaktywne usługi';
+$_LANG['<!jambox>Show PINs'] = 'Pokaż PINy';
+$_LANG['<!jambox>Edit PINs'] = 'Edytuj piny';
+$_LANG['<!jambox>Customer PINs'] = 'PINy klienta';
 
 $_LANG['JAMBOX - full access'] = 'JAMBOX - pełny dostęp';
 $_LANG['JAMBOX - read only'] = 'JAMBOX - tylko do odczytu';

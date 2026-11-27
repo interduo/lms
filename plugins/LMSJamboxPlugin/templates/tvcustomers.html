@@ -27,22 +27,22 @@
 	</tr>
 	<tr>
 		<td></td>
-		<td><a href="?m={$layout.module}&page={$page}&order=cust_external_id&direction={if $direction eq "asc" && $order eq "cust_external_id"}desc{else}asc{/if}">LMS ID:</A></B> {if $order eq "cust_external_id"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
-		<td><a href="?m={$layout.module}&page={$page}&order=cust_number&direction={if $direction eq "asc" && $order eq "cust_number"}desc{else}asc{/if}">SMS ID:</A></B> {if $order eq "cust_number"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
-		<td><a href="?m={$layout.module}&page={$page}&order=cust_name&direction={if $direction eq "asc" && $order eq "cust_name"}desc{else}asc{/if}">Imię:</A></B> {if $order eq "cust_name"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
-		<td><a href="?m={$layout.module}&page={$page}&order=cust_surname&direction={if $direction eq "asc" && $order eq "cust_surname"}desc{else}asc{/if}">Nazwisko:</A></B> {if $order eq "cust_surname"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
+		<td><a href="?m={$layout.module}&page={$page}&order=cust_external_id&direction={if $direction eq "asc" && $order eq "cust_external_id"}desc{else}asc{/if}">LMS ID:</A></B> {if $order eq "cust_external_id"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
+		<td><a href="?m={$layout.module}&page={$page}&order=cust_number&direction={if $direction eq "asc" && $order eq "cust_number"}desc{else}asc{/if}">SMS ID:</A></B> {if $order eq "cust_number"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
+		<td><a href="?m={$layout.module}&page={$page}&order=cust_name&direction={if $direction eq "asc" && $order eq "cust_name"}desc{else}asc{/if}">Imię:</A></B> {if $order eq "cust_name"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
+		<td><a href="?m={$layout.module}&page={$page}&order=cust_surname&direction={if $direction eq "asc" && $order eq "cust_surname"}desc{else}asc{/if}">Nazwisko:</A></B> {if $order eq "cust_surname"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
 		<td>jPIN:</td>
 		<td>tvPIN:</td>
-		<td><a href="?m={$layout.module}&page={$page}&order=cust_m_street&direction={if $direction eq "asc" && $order eq "cust_m_street"}desc{else}asc{/if}">Ulica:</A></B> {if $order eq "cust_m_street"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
-		<td><a href="?m={$layout.module}&page={$page}&order=cust_m_city&direction={if $direction eq "asc" && $order eq "cust_m_city"}desc{else}asc{/if}">Miasto:</A></B> {if $order eq "cust_m_city"}<IMG SRC="img/{if $direction eq "desc"}asc{else}desc{/if}_order.gif" alt="">{/if}</td>
+		<td><a href="?m={$layout.module}&page={$page}&order=cust_m_street&direction={if $direction eq "asc" && $order eq "cust_m_street"}desc{else}asc{/if}">Ulica:</A></B> {if $order eq "cust_m_street"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
+		<td><a href="?m={$layout.module}&page={$page}&order=cust_m_city&direction={if $direction eq "asc" && $order eq "cust_m_city"}desc{else}asc{/if}">Miasto:</A></B> {if $order eq "cust_m_city"}{if $direction eq "desc"}{icon name="asc-order"}{else}{icon name="desc-order"}{/if}{/if}</td>
 	</tr>
 	</THEAD>
 	<TBODY>
 	{foreach from=$list item=item}
 	<TR class="{cycle values="light,lucid"}" onmouseover="addClass(this, 'highlight')" onmouseout="removeClass(this, 'highlight')">
 		<TD></TD>
-		<TD onclick="return self.location.href='?m=customerinfo&amp;id={$item.cust_external_id}';" class="valign-top"><B><a href="?m=customerinfo&id={$item.cust_external_id}" onmouseover="return overlib('<iframe id=&quot;autoiframe&quot; width=100 height=10 frameborder=0 scrolling=no src=&quot;?m=customerinfoshort&amp;id={$item.cust_external_id}&amp;popup=1&quot;></iframe>',HAUTO,VAUTO,OFFSETX,30,OFFSETY,15);" onmouseout="nd();">{$item.cust_external_id} <img src="img/customer.gif" alt="[ Klient w LMS ]"></a></B></TD>
-		<TD class="valign-top"><a href="{$smsurl}customer/show/id/{$item.cust_number|substr:-6}">{$item.cust_number} <img src="img/customer.gif" alt="[ Klient w SMS ]"></a></TD>
+		<TD onclick="return self.location.href='?m=customerinfo&amp;id={$item.cust_external_id}';" class="valign-top"><B><a href="?m=customerinfo&id={$item.cust_external_id}" onmouseover="return overlib('<iframe id=&quot;autoiframe&quot; width=100 height=10 frameborder=0 scrolling=no src=&quot;?m=customerinfoshort&amp;id={$item.cust_external_id}&amp;popup=1&quot;></iframe>',HAUTO,VAUTO,OFFSETX,30,OFFSETY,15);" onmouseout="nd();">{$item.cust_external_id} {icon name="customer"}</a></B></TD>
+		<TD class="valign-top"><a href="{$smsurl}customer/show/id/{$item.cust_number|substr:-6}">{$item.cust_number} {icon name="customer"}</a></TD>
 		<TD onclick="return self.location.href='?m=customerinfo&amp;id={$item.cust_external_id}';" class="valign-top">{$item.cust_name}</TD>
 		<TD onclick="return self.location.href='?m=customerinfo&amp;id={$item.cust_external_id}';" class="valign-top">{$item.cust_surname}</TD>
 		<TD class="valign-top">{$item.cust_vod_pin}</TD>

@@ -1,6 +1,6 @@
 <tr id="jambox-messages-panel"  style="display:none;">
-	<td colspan="2" class="fall">
-		<table cellpadding="5" cellspacing="0" WIDTH="100%">
+	<td colspan="2" class="lms-ui-tab-table">
+		<table class="lmsbox-innerp" cellpadding="0" cellspacing="0" width="100%">
 			{if !empty($customertvjamboxaccounts)}
 				<tr class="dark">
 					<td></td>
@@ -31,7 +31,7 @@
 						<td class="valign-top">{$item.msg_teaser_valid_from}</td>
 						<td class="valign-top">{$item.msg_teaser_valid_to}</td>
 						<td class="valign-top">{$item.msg_status}</td>
-						<td><a href="?m=customerinfo&id={$customerinfo.id}&meldinger_delete={$item.id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wykasować wiadomość?')">Usuń <img src="img/cancel.gif"></a></td>
+						<td><a href="?m=customerinfo&id={$customerinfo.id}&meldinger_delete={$item.id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wykasować wiadomość?')">Usuń {icon name="delete"}</a></td>
 					</tr>
 				{foreachelse}
 					<tr>

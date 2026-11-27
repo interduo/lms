@@ -1,4 +1,11 @@
 {if $cust_data.cust_number > 0}
-	Numer klienta: {$cust_data.cust_number}, jPIN: {$cust_data.cust_vod_pin}, tvPIN: {$cust_data.cust_master_pin}
-	<a href="#tv-edit-pin0" class="hand" onclick="showOrHide('tv-tr-edit');showOrHide('tv-edit-pin');">Edytuj piny {icon name="next"}</a>
+	Numer klienta: {$cust_data.cust_number}
+	<a href="#" class="hand tv-show-pins nobr"
+		data-jpin="{$cust_data.cust_vod_pin|escape:'html'}"
+		data-tvpin="{$cust_data.cust_master_pin|escape:'html'}">
+		{icon name="customer-pin-code"} {trans("<!jambox>Show PINs")}
+	</a>
+	<a href="#tv-edit-pin0" class="hand" onclick="showOrHide('tv-tr-edit');showOrHide('tv-edit-pin');">
+		{trans("<!jambox>Edit PINs")} {icon name="next"}
+	</a>
 {/if}
