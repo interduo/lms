@@ -112,7 +112,12 @@ class LMSTV extends LMS
     public function __construct($DB, $AUTH, $SYSLOG)
     {
         if (!isset($_SERVER['SHELL'])) {
-            session_start();
+            if (session_status() !== PHP_SESSION_ACTIVE) {
+                session_start();
+            }
+        } elseif (!isset($_SESSION) || !is_array($_SESSION)) {
+            // CLI has no PHP session — keep a request-local array for cache flags
+            $_SESSION = array();
         }
         parent::__construct($DB, $AUTH, $SYSLOG);
         $this->s = send::getInstance();
@@ -128,6 +133,24 @@ class LMSTV extends LMS
     {
         $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_ALL);
     }
+
+
+    /**
+     * Load from TV file cache. Distinguishes miss (false from cache) from cached empty array.
+     * @return array{0: bool, 1: mixed} [hit, data]
+     */
+    private function tvCacheLoad($cache_name)
+    {
+        if (empty($_SESSION['tv_cache'])) {
+            return array(false, null);
+        }
+        $data = $this->tv_cache->load($cache_name);
+        if ($data === false) {
+            return array(false, null);
+        }
+        return array(true, $data);
+    }
+
 
     public function setDivision($division_id)
     {
@@ -480,25 +503,42 @@ class LMSTV extends LMS
     public function PackageGetAll()
     {
         $cache_name = __FUNCTION__ . ($this->division_id ? '_' . $this->division_id : '');
-        if (!$_SESSION['tv_cache'] || !$res = $this->tv_cache->load($cache_name)) {
-            $res = $this->s->get('packageGetAll');
+        list($cache_hit, $res) = $this->tvCacheLoad($cache_name);
+        if (!$cache_hit) {
+            try {
+                $res = $this->s->get('packageGetAll');
+            } catch (Exception $e) {
+                // Do not wipe tv_package_prices or cache an empty failure payload
+                return array();
+            }
+            if (!is_array($res)) {
+                return array();
+            }
             $this->updatePackagePrices($res);
-            if ($_SESSION['tv_cache']) {
+            if (!empty($_SESSION['tv_cache'])) {
                 $this->tv_cache->save($res, $cache_name, array('packagelist'));
             }
         }
-        return $res;
+        return is_array($res) ? $res : array();
     }
     public function PackageGetAvail($customerid, $account_id)
     {
         $cache_name = __FUNCTION__ . ($this->division_id ? '_' . $this->division_id : '') . '_' . $account_id;
-        if (!$_SESSION['tv_cache'] || !$res = $this->tv_cache->load($cache_name)) {
-            $res = $this->s->get('packageGetAvail', array($account_id));
+        list($cache_hit, $res) = $this->tvCacheLoad($cache_name);
+        if (!$cache_hit) {
+            try {
+                $res = $this->s->get('packageGetAvail', array($account_id));
+            } catch (Exception $e) {
+                $res = array();
+            }
+            if (!is_array($res)) {
+                $res = array();
+            }
             if ($_SESSION['tv_cache']) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$customerid));
             }
         }
-        return $res;
+        return is_array($res) ? $res : array();
     }
     public function AccountLock($customerid, $account_id)
     {
@@ -531,14 +571,47 @@ class LMSTV extends LMS
     public function stbGetRegistered($show_mode = '')
     {
         $cache_name = __FUNCTION__ . ($this->division_id ? '_' . $this->division_id : '') . '_' . $show_mode;
-        if (!$_SESSION['tv_cache'] || !$res = $this->tv_cache->load($cache_name)) {
-            $res = $this->s->get('stbGetRegistered', array($show_mode));
+        list($cache_hit, $res) = $this->tvCacheLoad($cache_name);
+        if (!$cache_hit) {
+            try {
+                $res = $this->s->get('stbGetRegistered', array($show_mode));
+            } catch (Exception $e) {
+                $res = array();
+            }
+            if (!is_array($res)) {
+                $res = array();
+            }
             if ($_SESSION['tv_cache']) {
                 $this->tv_cache->save($res, $cache_name, array('stblist'));
             }
         }
-        return $res;
+        return is_array($res) ? $res : array();
     }
+
+    /**
+     * Normalize custList payload to a list of customer structs (or null on API failure).
+     */
+    private function normalizeCustomerRows($res)
+    {
+        if ($res === null) {
+            return null;
+        }
+        if (!is_array($res) || empty($res)) {
+            return array();
+        }
+        // Single customer struct
+        if (isset($res['cust_number']) || isset($res['cust_external_id']) || isset($res['cust_master_pin'])) {
+            return array($res);
+        }
+        $out = array();
+        foreach ($res as $item) {
+            if (is_array($item) && (isset($item['cust_number']) || isset($item['cust_external_id']))) {
+                $out[] = $item;
+            }
+        }
+        return $out;
+    }
+
     //public function CustomerList($cust_number = null){
     public function CustomerList($cust_number = '')
     {
@@ -547,16 +620,20 @@ class LMSTV extends LMS
         if ($this->isTvCustNumberSet($cust_number)) {
             $id = $this->DB->GetOne('SELECT id FROM customers WHERE tv_cust_number = ?', array($cust_number));
         }
-        if (!$_SESSION['tv_cache'] || !$res = $this->tv_cache->load($cache_name)) {
+        list($cache_hit, $res) = $this->tvCacheLoad($cache_name);
+        if (!$cache_hit) {
             try {
                 $res = $this->s->get('custList', array($cust_number));
             } catch (Exception $e) {
                 // Do not cache failures — otherwise export/sync keep seeing a poisoned null.
                 return null;
             }
+            $res = $this->normalizeCustomerRows($res);
             if ($_SESSION['tv_cache'] && $res !== null) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$id));
             }
+        } else {
+            $res = $this->normalizeCustomerRows($res);
         }
         return $res;
     }
@@ -569,13 +646,21 @@ class LMSTV extends LMS
     {
         //if ($customerid) $cust_number = (string)$this->DB->GetOne('SELECT cust_number FROM customers WHERE id = ?', array($customerid));
         $cache_name = __FUNCTION__ . ($this->division_id ? '_' . $this->division_id : '') . '_' . $customerid;
-        if (!$_SESSION['tv_cache'] || !$res = $this->tv_cache->load($cache_name)) {
-            $res = $this->s->get('meldingerList', array($cust_number));
+        list($cache_hit, $res) = $this->tvCacheLoad($cache_name);
+        if (!$cache_hit) {
+            try {
+                $res = $this->s->get('meldingerList', array($cust_number));
+            } catch (Exception $e) {
+                $res = array();
+            }
+            if (!is_array($res)) {
+                $res = array();
+            }
             if ($_SESSION['tv_cache']) {
                 $this->tv_cache->save($res, $cache_name, array('customermsgs', 'customermsgs'.$customerid));
             }
         }
-        return $res;
+        return is_array($res) ? $res : array();
     }
     public function MeldingerDel($ids = null, $customerid = null, $cust_number = null)
     {
@@ -686,18 +771,22 @@ class LMSTV extends LMS
     {
         //$cust_number = $this->DB->GetOne('SELECT cust_number FROM customers WHERE id = ?', array($customerid));
         $cache_name = __FUNCTION__ . ($this->division_id ? '_' . $this->division_id : '') . '_' . $customerid;
-        if (!$_SESSION['tv_cache'] || !$res = $this->tv_cache->load($cache_name)) {
+        list($cache_hit, $res) = $this->tvCacheLoad($cache_name);
+        if (!$cache_hit) {
             try {
                 $res = $this->s->get('custGetSubscriptions', array($cust_number));
             } catch (Exception $e) {
                 $res = array();
             }
-            if (!$res) {
+            if (!is_array($res)) {
                 $res = array();
             }
-            if ($_SESSION['tv_cache']) {
+            if (!empty($_SESSION['tv_cache'])) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$customerid));
             }
+        }
+        if (!is_array($res)) {
+            $res = array();
         }
         $this->getPackagePrices($res);
         return $res;
@@ -705,46 +794,78 @@ class LMSTV extends LMS
     public function AccountGetSTB($customerid, $account_id)
     {
         $cache_name = __FUNCTION__ . ($this->division_id ? '_' . $this->division_id : '') . '_' . $account_id;
-        if (!$_SESSION['tv_cache'] || !$res = $this->tv_cache->load($cache_name)) {
-            $res = $this->s->get('accountGetSTB', array((string)$account_id));
+        list($cache_hit, $res) = $this->tvCacheLoad($cache_name);
+        if (!$cache_hit) {
+            try {
+                $res = $this->s->get('accountGetSTB', array((string)$account_id));
+            } catch (Exception $e) {
+                $res = array();
+            }
+            if (!is_array($res)) {
+                $res = array();
+            }
             if ($_SESSION['tv_cache']) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$customerid));
             }
         }
-        return $res;
+        return is_array($res) ? $res : array();
     }
     public function GetPackagesForUpgrade($customerid, $subscription_id)
     {
         $cache_name = __FUNCTION__ . ($this->division_id ? '_' . $this->division_id : '') . '_' . $subscription_id;
-        if (!$_SESSION['tv_cache'] || !$res = $this->tv_cache->load($cache_name)) {
-            $res = $this->s->get('getPackagesForUpgrade', array((string)$subscription_id));
+        list($cache_hit, $res) = $this->tvCacheLoad($cache_name);
+        if (!$cache_hit) {
+            try {
+                $res = $this->s->get('getPackagesForUpgrade', array((string)$subscription_id));
+            } catch (Exception $e) {
+                $res = array();
+            }
+            if (!is_array($res)) {
+                $res = array();
+            }
             if ($_SESSION['tv_cache']) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$customerid));
             }
         }
-        return $res;
+        return is_array($res) ? $res : array();
     }
     public function GetExtraPackagesForSubscription($customerid, $subscription_id)
     {
         $cache_name = __FUNCTION__ . ($this->division_id ? '_' . $this->division_id : '') . '_' . $subscription_id;
-        if (!$_SESSION['tv_cache'] || !$res = $this->tv_cache->load($cache_name)) {
-            $res = $this->s->get('getExtraPackagesForSubscription', array((string)$subscription_id));
+        list($cache_hit, $res) = $this->tvCacheLoad($cache_name);
+        if (!$cache_hit) {
+            try {
+                $res = $this->s->get('getExtraPackagesForSubscription', array((string)$subscription_id));
+            } catch (Exception $e) {
+                $res = array();
+            }
+            if (!is_array($res)) {
+                $res = array();
+            }
             if ($_SESSION['tv_cache']) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$customerid));
             }
         }
-        return $res;
+        return is_array($res) ? $res : array();
     }
     public function SubnetList()
     {
         $cache_name = __FUNCTION__ . ($this->division_id ? '_' . $this->division_id : '');
-        if (!$_SESSION['tv_cache'] || !$res = $this->tv_cache->load($cache_name)) {
-            $res = $this->s->get('subnetList');
+        list($cache_hit, $res) = $this->tvCacheLoad($cache_name);
+        if (!$cache_hit) {
+            try {
+                $res = $this->s->get('subnetList');
+            } catch (Exception $e) {
+                $res = array();
+            }
+            if (!is_array($res)) {
+                $res = array();
+            }
             if ($_SESSION['tv_cache']) {
                 $this->tv_cache->save($res, $cache_name, array('subnetlist'));
             }
         }
-        return $res;
+        return is_array($res) ? $res : array();
     }
     public function SubnetSplit($subnet_id, $subnet_name1 = "", $subnet_name2 = "")
     {
