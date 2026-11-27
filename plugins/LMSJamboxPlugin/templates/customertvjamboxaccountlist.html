@@ -1,6 +1,6 @@
 <tr id="jambox-account-panel" style="display:none;">
-	<td colspan="2" class="lms-ui-tab-table">
-		<table class="lmsbox-innerp" cellpadding="0" cellspacing="0" width="100%">
+	<td colspan="2">
+		<table class="lmsbox-inner" cellpadding="0" cellspacing="0" width="100%">
 		{if !empty($customertvjamboxaccounts)}
 			{foreach $customertvjamboxaccounts as $acc}
 				{if isset($total_price)}{$total_price = null}{/if}
@@ -8,7 +8,7 @@
 				{if $acc.acc_closed eq 0}
 					<tr>
 						<td>
-							<table class="lmsbox-innerp" cellpadding="0" cellspacing="0" width="100%">
+							<table class="lmsbox-inner" cellpadding="0" cellspacing="0" width="100%">
 								<tr class="dark">
 									<td colspan="3">
 										{icon name="user"}
@@ -338,7 +338,7 @@
 
 													{if $item.pkg_extra}
 														<a href="#tv-extra-packages{$item.cust_order_id}" class="hand" onclick="showOrHide('tv-extra-packages{$item.cust_order_id}');">
-															{icon name="fa fa-gift"}
+															{icon name="fas fa-gift"}
 															Wydaj prezent
 														</a>
 													{/if}

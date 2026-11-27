@@ -99,8 +99,14 @@
 			})
 		}
 
+		// AJAX-injected header links are not covered by init_titlebars stopPropagation
+		$(document).on('click', '#jambox-account-panel-pin-summary a, #jambox-accounts .tv-panel-button', function(e) {
+			e.stopPropagation();
+		});
+
 		$(document).on('click', '.tv-show-pins', function(e) {
 			e.preventDefault();
+			e.stopPropagation();
 			var jpin = $(this).attr('data-jpin');
 			var tvpin = $(this).attr('data-tvpin');
 			alertDialog({
