@@ -195,14 +195,15 @@ class JamboxInitHandler
             $permission = new Permission(
                 'jambox_read_only',
                 trans('JAMBOX - read only'),
+                '^tv.*$',
                 '^(tv(cleancache|messagessend|export|stb(add|remove)))$',
-                null,
                 array('jambox' => Permission::MENU_ALL)
             );
         } else {
             $permission = new Permission(
                 'jambox_read_only',
                 trans('JAMBOX - read only'),
+                '^tv.*$',
                 '^(tv(cleancache|messagessend|export|stb(add|remove)))$'
             );
         }

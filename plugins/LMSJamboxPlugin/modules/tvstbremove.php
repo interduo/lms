@@ -67,11 +67,11 @@ if (isset($_GET['show_mode'])) {
     }
 }
 
-$list = $LMS->StbGetRegistered($show_mode);
+$list = $LMSTV->StbGetRegistered($show_mode);
 
-if ($show_mode == 'customer') {
+if ($show_mode == 'customer' && !empty($list)) {
     foreach ($list as $key => $l) {
-        $list[$key]['customerid'] = $LMS->GetCustomerByCustNumber($l['cust_number']);
+        $list[$key]['customerid'] = $LMSTV->GetCustomerByCustNumber($l['cust_number']);
     }
 }
 

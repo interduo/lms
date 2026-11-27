@@ -34,9 +34,12 @@ $layout['pagetitle'] = trans('Lista klientów');
 
 $ppage = 25;
 $list = $LMSTV->CustomerList();
+if (empty($list)) {
+    $list = array();
+}
 
 $all = ceil((count($list)/$ppage));
-$page = (int)$_GET['page'];
+$page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
 if ($page == -1) {
     $ppage = count($list);
 }

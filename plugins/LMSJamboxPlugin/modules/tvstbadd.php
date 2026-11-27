@@ -68,6 +68,9 @@ if (isset($_GET['show_mode'])) {
 }
 
 $list = $LMSTV->StbGetRegistered($show_mode);
+if (empty($list)) {
+    $list = array();
+}
 
 if ($show_mode == 'customer') {
     foreach ($list as $key => $l) {
