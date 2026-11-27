@@ -457,11 +457,19 @@ class LMSTV extends LMS
     }
     public function GetCustomer($id, $short = false)
     {
-        $data['tv_cust_number'] = $this->DB->GetOne('SELECT tv_cust_number FROM customers WHERE id = ?', array($id));
-        if ($this->isTvCustNumberSet($data['tv_cust_number'])) {
-            $data = $this->CustomerList($data['tv_cust_number']);
+        $data = array(
+            'tv_cust_number' => $this->DB->GetOne('SELECT tv_cust_number FROM customers WHERE id = ?', array($id)),
+        );
+        if (!$this->isTvCustNumberSet($data['tv_cust_number'])) {
+            return $data;
         }
-        return $data;
+
+        $res = $this->CustomerList($data['tv_cust_number']);
+        if ($res === null || !is_array($res) || empty($res)) {
+            return $data;
+        }
+
+        return $res[0];
     }
     private function updatePackagePrices($package_groups)
     {
@@ -943,14 +951,18 @@ class LMSTV extends LMS
         $upload_date = Date("Y-m-d");
         $tv_cust_list = $this->CustomerList();
         $payment_info_array = array();
-        if (!empty($tv_cust_list)) {
+        if (!empty($tv_cust_list) && is_array($tv_cust_list)) {
             foreach ($tv_cust_list as $list) {
-                if (empty($list['cust_external_id']) || empty($list['cust_number'])) {
+                if (!is_array($list) || empty($list['cust_external_id']) || empty($list['cust_number'])) {
+                    continue;
+                }
+                $lms_id = $this->resolveLmsCustomerIdByExternalId($list['cust_external_id'], $this->division_id);
+                if (!$lms_id) {
                     continue;
                 }
                 $payment_info_array[$list['cust_number']] = array(
-                                        'cust_total_balance'    =>  $this->GetCustomerBalance($list['cust_external_id']),
-                                        );
+                    'cust_total_balance' => $this->GetCustomerBalance($lms_id),
+                );
             }
         }
 
