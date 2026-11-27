@@ -352,15 +352,15 @@ foreach ($to_insert as $key => $i) {
     );
     $telecom_service = $force_telecom_service_flag
         && ($customer['type'] == CTYPES_PRIVATE || ($check_customer_vat_payer_flag_for_telecom_service
-            && !(isset($customer['flags'][CUSTOMER_FLAG_VAT_PAYER]))));
+            && !($customer['flags'] & CUSTOMER_FLAG_VAT_PAYER)));
 
     if ($addinvoices) {
         $document = null;
     } else {
         $document = $DB->GetRow(
             "SELECT
-                MAX(d.id) AS id,
-                MAX(itemid) AS itemid
+                d.id,
+                MAX(ic.itemid) AS itemid
             FROM documents d
             JOIN invoicecontents ic ON ic.docid = d.id
             WHERE customerid = ?
@@ -368,7 +368,9 @@ foreach ($to_insert as $key => $i) {
                 AND sdate < ?
                 AND d.type = ?
                 " . (defined('DOC_FLAG_NET_ACCOUNT') ? ' AND d.flags & ' . DOC_FLAG_NET_ACCOUNT . ' = 0' : '') . "
-            GROUP BY d.id",
+            GROUP BY d.id
+            ORDER BY d.id DESC
+            LIMIT 1",
             array(
                 $customerid,
                 $starttime,
@@ -399,10 +401,7 @@ foreach ($to_insert as $key => $i) {
             $paytype = intval(ConfigHelper::getConfig('invoices.paytype'));
         }
 
-        $numberplanid = isset($customer['numberplanid']) ? $customer['numberplanid'] : null;
-        if (empty($numberplanid)) {
-            $numberplanid = $numberplans[$customer['divisionid']];
-        }
+        $numberplanid = $numberplans[$customer['divisionid']] ?? null;
         if (isset($numberplanid) && !isset($numbertemplates[$numberplanid])) {
             $numbertemplates[$numberplanid] = $DB->GetOne("SELECT template FROM numberplans WHERE id = ?", array($numberplanid));
         }
@@ -446,7 +445,7 @@ foreach ($to_insert as $key => $i) {
 					?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 array($number, $numberplanid, empty($customer['countryid']) ? ($pna_cityname_exists ? null : 0) : $customer['countryid'], $customer['divisionid'],
                 $customerid, $customer['lastname']." ".$customer['name'], $customer['address'], $customer['zip'],
-                $customer['city'], $customer['ten'], $customer['ssn'], $cdate, $cdate, $paytime, 2,
+                $customer['city'], $customer['ten'], $customer['ssn'], $cdate, $cdate, $paytime, $paytype,
                 ($division['name'] ? $division['name'] : ''), ($division['shortname'] ? $division['shortname'] : ''),
                 ($division['address'] ? $division['address'] : ''), ($division['city'] ? $division['city'] : ''),
                 ($division['zip'] ? $division['zip'] : ''), ($division['countryid'] ? $division['countryid'] : null),
@@ -471,7 +470,7 @@ foreach ($to_insert as $key => $i) {
                 array(
                     $number, $numberplanid, empty($customer['countryid']) ? ($pna_cityname_exists ? null : 0) : $customer['countryid'], $customer['divisionid'],
                     $customerid, $customer['lastname']." ".$customer['name'], $customer['address'], $customer['zip'],
-                    $customer['city'], $customer['ten'], $customer['ssn'], $cdate, $cdate, $paytime, 2,
+                    $customer['city'], $customer['ten'], $customer['ssn'], $cdate, $cdate, $paytime, $paytype,
                     ($division['name'] ? $division['name'] : ''), ($division['shortname'] ? $division['shortname'] : ''),
                     ($division['address'] ? $division['address'] : ''), ($division['city'] ? $division['city'] : ''),
                     ($division['zip'] ? $division['zip'] : ''), ($division['countryid'] ? $division['countryid'] : 0),
@@ -499,7 +498,10 @@ foreach ($to_insert as $key => $i) {
     }
 
     foreach ($i as $idx => $item) {
-        $taxval =  $item['be_vat'] * 100;
+        // API may return VAT as fraction (0.23) or percent (23)
+        $vat = (float) $item['be_vat'];
+        $taxval = ($vat > 0 && $vat <= 1) ? $vat * 100 : $vat;
+        $vat_fraction = $taxval / 100;
         $taxid = $DB->GetOne(
             "SELECT id
             FROM taxes
@@ -519,7 +521,7 @@ foreach ($to_insert as $key => $i) {
             "INSERT INTO invoicecontents (docid, value, taxid, prodid,
 			content, count, description, itemid, tariffid)
 			VALUES (?, ?, ?, '', 'usl.', 1, ?, ?, ?)",
-            array($docid, $netaccount ? round($item['be_gross'] / (1 + $item['be_vat']), 2) : $item['be_gross'], $taxid, $item['be_desc'], $itemid, $fake_tariffid)
+            array($docid, $netaccount ? round($item['be_gross'] / (1 + $vat_fraction), 2) : $item['be_gross'], $taxid, $item['be_desc'], $itemid, $fake_tariffid)
         );
 
         $value =  $item['be_gross'] * -1;
@@ -547,7 +549,7 @@ foreach ($to_insert as $key => $i) {
 
         if ($telecom_service && !isset($telecom_services[$docid])) {
             $DB->Execute(
-                "UPDATE documents SET flags = ? WHERE id = ?",
+                "UPDATE documents SET flags = flags | ? WHERE id = ?",
                 array(DOC_FLAG_TELECOM_SERVICE, $docid)
             );
             $telecom_services[$docid] = true;
