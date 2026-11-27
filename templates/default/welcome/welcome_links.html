@@ -1,0 +1,28 @@
+{if !ConfigHelper::checkPrivilege('hide_links')}
+<table class="lmsbox" id="lms-ui-welcome-box-links">
+    <thead>
+        <tr onclick="showOrHide('welcome_links-{$layout.module}');">
+            <td class="text-center bold">
+                <i class="lms-ui-icon-link"></i> {trans("Useful Links")}
+            </td>
+        </tr>
+    </thead>
+    <tbody id="welcome_links-{$layout.module}" style="display:none;">
+        <tr>
+            <td class="text-center bold">
+                <a href="{LMS::SOFTWARE_URL}" rel="external">{trans("LMS Project Homepage")}</a><br>
+                <a href="{$_dochref}" rel="external">{trans("Online Documentation")}</a><br>
+                <a href="doc/ChangeLog" rel="external">{trans("ChangeLog")}</a><br>
+                <a href="https://lists.lms.org.pl" rel="external">{trans("Mailing List Archive")}</a><br>
+                <a href="{LMS::SOFTWARE_REPO_URL}" rel="external">{trans("GIT Repository")}</a><br>
+                <a href="{LMS::SOFTWARE_SUPPORT_URL}" rel="external">{trans("Bug Tracking System")}</a>
+            </td>
+        </tr>
+    </tbody>
+</table>
+<script type="text/javascript">
+if (getCookie('welcome_links-{$layout.module}') == '1'){
+    document.getElementById('welcome_links-{$layout.module}').style.display = '';
+}
+</script>
+{/if}

@@ -1,0 +1,60 @@
+<!-- $Id$ -->
+<TABLE class="lmsbox lms-ui-tab-container lms-ui-sortable" id="rtticketrelated">
+	<COLGROUP>
+		<COL style="width: 99%;">
+		<COL style="width: 1%;">
+	</COLGROUP>
+	<THEAD>
+		<TR class="hand lmsbox-titlebar nobr" data-lmsbox-content="relationpanel-{$layout.module}">
+			<TD class="bold">
+				{icon name="relatedticket" label="Related tickets" class="lms-ui-sortable-handle"}
+			</TD>
+			<TD>
+				{if $ticket.state != $smarty.const.RT_RESOLVED}
+					{button icon="add" label="Add"
+						onclick="location.href='?m=rtticketadd&parentid={$ticket.parent.id}{if $ticket.customerid}&customerid={$ticket.customerid}{/if}';"}
+				{/if}
+			</TD>
+		</TR>
+	</THEAD>
+	<TBODY>
+		<TR id="relationpanel-{$layout.module}">
+			<TD colspan="2">
+				<table class="lmsbox{if !$relatedtickets}-inner{/if} lms-ui-background-cycle">
+					<COLGROUP>
+					    <COL style="width: 1%;">
+					    <COL style="width: 1%;">
+					    <COL style="width: 1%;">
+					    <COL style="width: 1%;">
+					    <COL style="width: 50%;">
+					    <COL style="width: 45%;">
+					    <COL style="width: 1%;">
+					    <COL style="width: 1%;">
+					    <COL style="width: 1%;">
+					    <COL style="width: 1%;">
+					</COLGROUP>
+					<THEAD>
+						{include file="rt/rtheader.html"}
+					</THEAD>
+					<TBODY>
+					{foreach $relatedticketscontent as $ticket}
+						{$ticket.id = $ticket.ticketid}
+						{include file="rt/rtqueueviewboxrow.html"}
+					{foreachelse}
+					<tr>
+						<td colspan="11" class="empty-table">
+							{trans("There are no related tickets")}
+						</td>
+					</tr>
+					{/foreach}
+					</TBODY>
+				</table>
+			</TD>
+		</TR>
+	</TBODY>
+</TABLE>
+
+<SCRIPT type="text/javascript">
+	if (getCookie('relationpanel-{$layout.module}') == '1')
+		document.getElementById('relationpanel-{$layout.module}').style.display = '';
+</SCRIPT>

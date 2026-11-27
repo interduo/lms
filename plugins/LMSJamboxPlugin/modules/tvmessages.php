@@ -1,0 +1,81 @@
+<?php
+
+/*
+ * Aplikacja IPTV versja 1.2
+ * 2011 ITMSOFT
+ * 1.2.1 23/08/2011 19:00:00
+
+ *  Modyfikacja: Aplikacja IPTV versja 1.2
+ *  2014 SGT
+ *  1.2.1 23/08/2011 19:00:00
+*/
+
+setlocale(LC_ALL, "pl");
+
+function orderBy(&$data, $field, $dir)
+{
+    if (empty($data)) {
+        return;
+    }
+
+    usort($data, function ($a, $b) use ($dir, $field) {
+        if ($dir == 'asc') {
+            return strnatcmp(strtolower($a[$field]), strtolower($b[$field]));
+        } else {
+            return strnatcmp(strtolower($b[$field]), strtolower($a[$field]));
+        }
+    });
+}
+
+$direction  = empty($_GET['direction']) ? 'asc' : $_GET['direction'];
+$order = empty($_GET['order']) ? 'id' : $_GET['order'];
+if ($direction == '') {
+    $direction = 'desc';
+}
+
+
+$layout['pagetitle'] = trans('Lista wysłanych wiadomości');
+
+if (!empty($_GET['meldinger_delete_all'])) {
+    try {
+        $list = $LMSTV->CustomerList();
+        foreach ($list as $l) {
+            $res = $LMSTV->MeldingerDel(null, $l['cust_number']);
+        }
+        $SESSION->redirect('?m=tvmessages');
+    } catch (Exception $e) {
+        $errormsg = $e->getMessage();
+    }
+}
+
+if (!empty($_GET['meldinger_delete'])) {
+    try {
+        $res = (int)$LMSTV->MeldingerDel(array($_GET['meldinger_delete']));
+        $SESSION->redirect('?m=tvmessages');
+    } catch (Exception $e) {
+        $errormsg = $e->getMessage();
+    }
+}
+
+$ppage = 25;
+$list = $LMSTV->MessagesList();
+
+$all = ceil((count($list)/$ppage));
+$page = isset($_GET['page']) ? intval($_GET['page']) : 1;
+foreach ($list as $key => $l) {
+    $list[$key]['customerid'] = $LMSTV->GetCustomerByCustNumber($l['cust_number']);
+}
+orderBy($list, $order, $direction);
+
+$list = Zend_Paginator::factory($list);
+$list->setItemCountPerPage(25);
+$list->setCurrentPageNumber($page);
+
+$SMARTY->assign('order', $order);
+$SMARTY->assign('direction', $direction);
+$SMARTY->assign('list', $list);
+$SMARTY->assign('page', $page);
+$SMARTY->assign('all', $all);
+$SMARTY->assignByRef('smsurl', $LMSTV->smsurl);
+
+$SMARTY->display('tvmessages.html');

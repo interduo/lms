@@ -1,0 +1,39 @@
+<form name="userpin" method="post" action="?m=info&f=updatepin">
+	<input type="hidden" name="csrf_token" value="{$csrf_token}">
+{box title="PIN Update"}
+
+<table width="100%" CELLPADDING="3" class="light">
+	<colgroup>
+		<col style="width: 1%;">
+		<col style="width: 99%">
+	</colgroup>
+	{if isset($passwd_change_required)}
+		<tr>
+			<td colspan="2" class="text-center">
+				<span class="lms-ui-alert"><strong>{trans("PIN change required!")}</strong></span>
+			</td>
+		</tr>
+	{/if}
+	<tr>
+		<td class="nobr">
+			<label for="oldpin">{trans("Current PIN")}:</label>
+		</td>
+		<td>
+			<input id="oldpin" type="password" size="50" name="userdata[oldpin]" placeholder="{trans("Enter current PIN")}" {userpaneltip text="Enter current PIN" trigger="oldpin"}>
+		</td>
+	</tr>
+	{if $error.pin|default:''}
+		<tr>
+			<td colspan="2" class="text-center"><span class="lms-ui-alert" role="alert">{$error.pin|escape}</span></td>
+		</tr>
+	{/if}
+	{include file="pin-fields.html" pin_layout="table" pin_group="userdata" pin_tip=Session::getPinRestrictionDescription() pin_field_tips=true}
+	<tr>
+		<td colspan="2" class="text-right">
+			<a href="?m=info">{trans("Close")} {img src="cancel.gif" alt="Close"}</a>
+			<a href="javascript:document.userpin.submit()" accesskey="A">{trans("Save")} {img src="save.gif" alt="Save"}</a>
+		</td>
+	</tr>
+</table>
+{/box}
+</form>

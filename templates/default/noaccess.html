@@ -1,0 +1,34 @@
+{extends file="layout.html"}
+{block name=title}LMS: {$layout.pagetitle|striphtml}{/block}
+{block name=module_content}
+<!--// $Id$ //-->
+<h1 class="text-center lms-ui-alert">
+	{if isset($message) && !empty($message)}
+		{trans("Error!")}
+	{else}
+		{trans("Access denied!")}
+	{/if}
+</h1>
+<table width="100%">
+	<tr>
+		<td class="text-center">
+			<img src="img/accessdenied.gif" alt="">
+		</td>
+	</tr>
+	<tr>
+		<td class="empty-table">
+			<p>
+				{if isset($message) && !empty($message)}
+					{$message}
+				{else}
+					{trans("You have no access rights to this part of system.")}
+				{/if}
+			</p>
+		</td>
+	</tr>
+</table>
+{if $layout.popup}
+<script type="text/javascript" src="js/autoiframe.js"></script>
+<script type="text/javascript" src="js/common.js"></script>
+{/if}
+{/block}

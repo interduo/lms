@@ -1,0 +1,181 @@
+<!--// $Id$ //-->
+{css}
+{js}
+
+{tab_container id="customervoipaccountsbox" label="VoIP Accounts"}
+	{tab_header content_id="voipaccountspanel"}
+		{tab_header_cell icon="lms-ui-icon-phone"}
+			<strong>{t a=$customervoipaccounts|size}VoIP Accounts ($a){/t}</strong>
+			{if !empty($voipaccountlocations)}
+				<label>
+					{trans("Location")}
+					<select class="voip-account-location">
+						<option value="">{trans("— all —")}</option>
+						<option value="-1">{trans("— without location address —")}</option>
+						{foreach $voipaccountlocations as $voipaccountlocation}
+							<option value="{$voipaccountlocation|escape}">{$voipaccountlocation|escape}</option>
+						{/foreach}
+					</select>
+				</label>
+			{/if}
+		{/tab_header_cell}
+		{tab_header_cell}
+			{if $customerinfo.status != $smarty.const.CSTATUS_INTERESTED && !$customerinfo.deleted}
+				<a href="?m=voipaccountadd&ownerid={$customerinfo.id}">
+					{trans("New VoIP Account")}
+					{icon name="next" class="fa-fw"}
+				</a>
+			{/if}
+		{/tab_header_cell}
+	{/tab_header}
+	{tab_contents id="voipaccountspanel"}
+		{tab_table}
+		{block name="customervoipaccountsbox-list-columns"}
+			{assign var='number_of_table_columns' value='7'}
+		{/block}
+			<div class="lms-ui-tab-table-row header">
+			{block name="customervoipaccountsbox-list-header"}
+				<div class="lms-ui-tab-table-wrapper col-6">
+					<div class="lms-ui-tab-table-wrapper col-2">
+						<div class="lms-ui-tab-table-column login">
+							<strong>{trans("<!voipaccount>Login")}</strong>
+						</div>
+						<div class="lms-ui-tab-table-column id">
+							{trans("ID")}
+						</div>
+					</div>
+					<div class="lms-ui-tab-table-wrapper col-2">
+						<div class="lms-ui-tab-table-column serviceprovider">
+							{trans("Service provider")}
+						</div>
+						<div class="lms-ui-tab-table-column extid">
+							{trans("External ID")}
+						</div>
+					</div>
+					<div class="lms-ui-tab-table-wrapper col-2">
+						<div class="lms-ui-tab-table-column password">
+							{trans("Password")}
+						</div>
+						<div class="lms-ui-tab-table-column number">
+							{trans("Phone number")}
+						</div>
+					</div>
+				</div>
+				<div class="lms-ui-tab-table-column buttons">
+					&nbsp;
+				</div>
+			{/block}
+			</div>
+			{foreach $customervoipaccounts as $voipaccount}
+				{block name="customervoipaccountsbox-list-row"}
+				<div class="lms-ui-tab-table-row" data-target-url="?m=voipaccountinfo&id={$voipaccount.id}" data-location="{$voipaccount.location|escape}">
+					<div class="lms-ui-tab-table-wrapper col-6">
+						<div class="lms-ui-tab-table-wrapper col-2">
+							<div class="lms-ui-tab-table-column login">
+								{$voipaccount.login}
+							</div>
+							<div class="lms-ui-tab-table-column id">
+								({$voipaccount.id|string_format:"%04d"})
+							</div>
+						</div>
+						<div class="lms-ui-tab-table-wrapper col-2">
+							<div class="lms-ui-tab-table-column serviceprovider">
+								{if !empty($voipaccount.serviceproviderid)}
+									{$voipaccount.serviceprovidername}
+								{else}
+									-
+								{/if}
+							</div>
+							<div class="lms-ui-tab-table-column extid">
+								{if !empty($voipaccount.serviceproviderid) && !empty($voipaccount.extid)}
+									#{$voipaccount.extid}
+								{else}
+									-
+								{/if}
+							</div>
+						</div>
+						<div class="lms-ui-tab-table-wrapper col-2">
+							<div class="lms-ui-tab-table-column password">
+								{if ConfigHelper::checkPrivilege('hide_voip_passwords', false)}{'*'|str_repeat:8}{else}{$voipaccount.passwd}{/if}
+							</div>
+							<div class="lms-ui-tab-table-column number">
+								{foreach $voipaccount.phones as $phone}
+									{$phone.phone}{if !$phone@last}, {/if}
+								{/foreach}
+							</div>
+						</div>
+					</div>
+
+					<div class="lms-ui-tab-table-column buttons">
+						{button type="link" icon="delete" class="delete-voipaccount" href="?m=voipaccountdel&id={$voipaccount.id}" tip="Delete"}
+						{button type="link" icon="edit" href="?m=voipaccountedit&id={$voipaccount.id}"
+							tip="Edit"}
+						{button type="link" icon="info" href="?m=voipaccountinfo&id={$voipaccount.id}"
+							tip="Info"}
+					</div>
+				</div>
+				{/block}
+			{/foreach}
+			{block name="customervoipaccountsbox-list-empty-row"}
+				<div class="lms-ui-tab-empty-table" style="display: none;">
+					{trans("This customer does not have any VoIP accounts matching the filter criteria.")}
+				</div>
+			{/block}
+		{/tab_table}
+	{/tab_contents}
+{/tab_container}
+
+<script>
+
+	$(function() {
+		function applyFilter(filter) {
+			var defaultFilter = {
+				location: ''
+			}
+
+			var currentFilter = $.extend(defaultFilter, filter);
+
+			var rows = $('#customervoipaccountsbox .lms-ui-tab-table-row');
+			rows.filter('[data-location]').hide()
+				.removeClass('lucid light')
+				.filter(function() {
+					return currentFilter.location === ''
+						? true
+						: $(this).is('[data-location="' + (currentFilter.location === '-1' ? '' : currentFilter.location) + '"]');
+				}).show()
+				.end().filter(':visible')
+				.even().addClass('lucid')
+				.odd().addClass('light');
+
+			rows.filter('.header').toggle(rows.filter('[data-location]:visible').length > 0);
+
+			$('#customervoipaccountsbox .lms-ui-tab-empty-table').toggle(
+				!rows.filter('[data-location]:visible').length
+			);
+		}
+
+		var selectedVoipAccountLocation = getStorageItem('{$tab_id}_voip_account_location_{$customerinfo.id}');
+		if (selectedVoipAccountLocation) {
+			$('#customervoipaccountsbox .voip-account-location').val(selectedVoipAccountLocation);
+
+			applyFilter({
+				location: selectedVoipAccountLocation
+			});
+		}
+
+		$('#customervoipaccountsbox .voip-account-location').change(function() {
+			var selectedVoipAccountLocation = $(this).val();
+
+			applyFilter({
+				location: selectedVoipAccountLocation
+			});
+
+			if (selectedVoipAccountLocation.length) {
+				setStorageItem('{$tab_id}_voip_account_location_{$customerinfo.id}', selectedVoipAccountLocation);
+			} else {
+				removeStorageItem('{$tab_id}_voip_account_location_{$customerinfo.id}');
+			}
+		});
+	});
+
+</script>

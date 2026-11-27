@@ -1,0 +1,35 @@
+{block name="customerinfobox-options" append}
+	<tr class="consent-row">
+		<td>
+			wstrzymane fakturowanie za TV JAMBOX z SMS SGT
+		</td>
+		<td class="text-right">
+			{if $customerinfo.tv_suspend_billing}{icon name="checked"}{/if}
+		</td>
+	</tr>
+{/block}
+{block name="customerinfobox-buttons" prepend}
+	{if empty($customerinfo.tv_cust_number)}
+		{$label = "Export to SMS"}
+	{else}
+		{$label = "Update in SMS"}
+	{/if}
+	{button icon="tv" label=$label id="sgt-sms-export-customer" data_href="?m=customerinfo&id={$customerinfo.id}&tvexport=1"}
+	<script>
+
+		$(function() {
+			$('#sgt-sms-export-customer').click(function() {
+				var btn = $(this);
+				{if ConfigHelper::checkConfig('jambox.customer_export_confirmation_required', true)}
+					confirmDialog("{trans("Are you sure you want to export customer data to Jambox platform?")}", btn).done(function() {
+						location.href = btn.attr('data-href');
+					});
+					return false;
+				{else}
+					location.href = btn.attr('href');
+				{/if}
+			});
+		});
+
+	</script>
+{/block}

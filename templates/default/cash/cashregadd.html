@@ -1,0 +1,226 @@
+{extends file="layout.html"}
+{block name=title}LMS: {$layout.pagetitle|striphtml}{/block}
+{block name=module_content}
+<!--// $Id$ //-->
+<H1>{$layout.pagetitle}</H1>
+<FORM METHOD="POST" NAME="registry" ACTION="?m=cashregadd">
+<INPUT type="submit" class="hiddenbtn">
+<TABLE class="lmsbox">
+	<COLGROUP>
+		<COL style="width: 1%;">
+		<COL style="width: 1%;">
+		<COL style="width: 98%;">
+	</COLGROUP>
+    <THEAD>
+	<TR>
+		<TD>
+			<IMG src="img/queue.gif" ALT="">
+		</TD>
+		<TD class="bold">{trans("Name:")}</TD>
+		<TD>
+			<INPUT TYPE="TEXT" NAME="registry[name]" VALUE="{$registry.name}" SIZE="40" {tip text="Enter name" trigger="name" bold=1}>
+		</TD>
+	</TR>
+    </THEAD>
+    <TBODY>
+	<TR>
+		<TD>
+			<IMG src="img/id.gif" ALT="">
+		</TD>
+		<TD class="bold nobr">{trans("Cash-in receipt numbering plan:")}</TD>
+		<TD>
+			<SELECT name="registry[in_numberplanid]" {tip text="Select numbering plan"}>
+				<OPTION value="0"{if ! $registry.in_numberplanid} SELECTED{/if}>{trans("— select numbering plan —")}</OPTION>
+				{foreach item=plan from=$numberplanlist}
+				{assign var=period value=$plan.period}
+				<OPTION value="{$plan.id}"{if $plan.id==$registry.in_numberplanid} SELECTED{/if}>{$plan.template} ({$_NUM_PERIODS.$period})</OPTION>
+				{/foreach}
+			</SELECT>
+		</TD>
+	</TR>
+	<TR>
+		<TD>
+			<IMG src="img/id.gif" ALT="">
+		</TD>
+		<TD class="bold nobr">{trans("Cash-out receipt numbering plan:")}</TD>
+		<TD>
+			<SELECT name="registry[out_numberplanid]" {tip text="Select numbering plan"}>
+				<OPTION value="0"{if ! $registry.out_numberplanid} SELECTED{/if}>{trans("— select numbering plan —")}</OPTION>
+				{foreach item=plan from=$numberplanlist}
+				{assign var=period value=$plan.period}
+				<OPTION value="{$plan.id}"{if $plan.id==$registry.out_numberplanid} SELECTED{/if}>{$plan.template} ({$_NUM_PERIODS.$period})</OPTION>
+				{/foreach}
+			</SELECT>
+		</TD>
+	</TR>
+	<TR>
+		<TD>
+			<IMG src="img/info1.gif" ALT="">
+		</TD>
+		<TD class="bold">{trans("Description")}:</TD>
+		<TD>
+			<TEXTAREA NAME="registry[description]" COLS="50" ROWS="3" {tip text="Enter additional information (optional)"}>{$registry.description}</TEXTAREA>
+		</TD>
+	</TR>
+	<tr>
+		<td>
+			{icon name="configuration"}
+		</td>
+		<td class="nobr">
+			<label for="disabled">
+				<strong>{trans("Disabled")}</strong>
+			</label>
+		</td>
+		<td>
+			<input type="checkbox" id="disabled" name="registry[disabled]" value="1"{if !empty($registry.disabled)} checked{/if}>
+		</td>
+	</tr>
+	<tr>
+		<td>
+			{icon name="money"}
+		</td>
+		<td class="nobr">
+			<label for="balanceexclude">
+				<strong>{trans("Exclude from balance")}</strong>
+			</label>
+		</td>
+		<td>
+			<input type="checkbox" id="balanceexclude" name="registry[balanceexclude]" value="1"{if !empty($registry.balanceexclude)} checked{/if}>
+		</td>
+	</tr>
+	{if !empty($sourcelist)}
+		<tr>
+			<td>
+				{icon name="isource"}
+			</td>
+			<td class="nobr">
+				<label for="cashsourceid">
+					<strong>{trans("Cash source")}</strong>
+				</label>
+			</td>
+			<td>
+				<select name="registry[cashsourceid]" id="cashsourceid" {tip text="Select import source (optional)" trigger="source"}>
+					<option value="">{trans("— none —")}</option>
+					{foreach $sourcelist as $source}
+						<option value="{$source.id}"{if $source.id == $registry.cashsourceid} selected{/if}>{$source.name|escape}</option>
+					{/foreach}
+				</select>
+			</td>
+		</tr>
+		<tr id="receiptdatesourcerow"{if empty($registry.cashsourceid)} class="lms-ui-disabled"{/if}>
+			<td>
+				{icon name="calendar"}
+			</td>
+			<td>
+				<label for="receiptdatesource">
+					<strong>{trans("Receipt date source")}</strong>
+				</label>
+			</td>
+			<td>
+				<select name="registry[receiptdatesource]" id="receiptdatesource"
+					{if empty($registry.cashsourceid)} disabled{/if}>
+					<option value="0">{trans("current date")}</option>
+					<option value="1"{if $registry.receiptdatesource == 1} selected{/if}>{trans("cash import date")}</option>
+					<option value="2"{if $registry.receiptdatesource == 2} selected{/if}>{trans("cash import operation date")}</option>
+					</select>
+			</td>
+		</tr>
+	{/if}
+	<TR>
+		<TD>
+			<IMG src="img/users.gif" ALT="">
+		</TD>
+		<TD class="bold">{trans("Permissions:")}</TD>
+		<TD>
+			<TABLE class="lmsbox">
+				<COLGROUP>
+					<COL style="width: 93%;">
+					<COL style="width: 1%;">
+					<COL style="width: 1%;">
+					<COL style="width: 1%;">
+					<COL style="width: 1%;">
+					<COL style="width: 1%;">
+					<COL style="width: 1%;">
+					<COL style="width: 1%;">
+				</COLGROUP>
+				<THEAD>
+				<TR>
+					<TD class="bold">{trans("User")}</TD>
+					<TD class="text-center bold nobr">{trans("Read")}</TD>
+					<TD colspan="5" class="text-center bold nobr">{trans("Write (+R)")}</TD>
+					<TD class="text-center bold nobr">{trans("Advanced (+R)")}</TD>
+				</TR>
+				<TR>
+					<TD></TD>
+					<TD class="text-center nobr"></TD>
+					<TD class="text-center">{trans("customer")}</TD>
+					<TD class="text-center nobr">{trans("ass. move")}</TD>
+					<TD class="text-center">{trans("advance")}</TD>
+					<TD class="text-center">{trans("other")}</TD>
+					<TD class="text-center">{trans("mod.")}</TD>
+					<TD class="text-center nobr"></TD>
+				</TR>
+				</THEAD>
+				<TBODY>
+				{cycle values="light,lucid" print=false}
+				{foreach from=$registry.rights item=right}
+				<TR class="highlight {cycle} lms-ui-row-all-check">
+					<TD>
+						<A href="?m=userinfo&id={$right.id}">{$right.name}</A>
+						<INPUT type="hidden" name="registry[usernames][{$right.id}]" value="{$right.name}">
+					</TD>
+					<TD class="text-center">
+						<INPUT type="checkbox" name="registry[users][{$right.id}][1]" value="1"{if ($right.rights & 1)} checked{/if}>
+					</TD>
+					<TD class="text-center">
+						<INPUT type="checkbox" name="registry[users][{$right.id}][2]" value="2"{if ($right.rights & 2)} checked{/if}>
+					</TD>
+					<TD class="text-center">
+						<INPUT type="checkbox" name="registry[users][{$right.id}][4]" value="4"{if ($right.rights & 4)} checked{/if}>
+					</TD>
+					<TD class="text-center">
+						<INPUT type="checkbox" name="registry[users][{$right.id}][8]" value="8"{if ($right.rights & 8)} checked{/if}>
+					</TD>
+					<TD class="text-center">
+						<INPUT type="checkbox" name="registry[users][{$right.id}][16]" value="16"{if ($right.rights & 16)} checked{/if}>
+					</TD>
+					<TD class="text-center">
+						<INPUT type="checkbox" name="registry[users][{$right.id}][32]" value="32"{if ($right.rights & 32)} checked{/if}>
+					</TD>
+					<TD class="text-center">
+						<INPUT type="checkbox" name="registry[users][{$right.id}][256]" value="256"{if ($right.rights & 256)} checked{/if}>
+					</TD>
+				</TR>
+				{/foreach}
+				<TR>
+					<TD></TD>
+					<TD colspan="7"></TD>
+				</TR>
+				</TBODY>
+			</TABLE>
+		</TD>
+	</TR>
+	<TR>
+		<TD COLSPAN="3" class="buttons">
+			<A HREF="javascript:document.registry.submit();" accesskey="s">{trans("Submit")} <IMG src="img/save.gif" alt=""></A>
+			<A HREF="?m=cashreglist">{trans("Cancel")} <IMG src="img/cancel.gif" alt=""></A>
+		</TD>
+	</TR>
+    </TBODY>
+</TABLE>
+</FORM></P>
+<script>
+
+	$(function() {
+		document.forms['registry'].elements['registry[name]'].focus();
+
+		$('#cashsourceid').change(function() {
+			let cashSourceId = $(this).val();
+			cashSourceId = cashSourceId.length ? parseInt(cashSourceId) : 0;
+			$('#receiptdatesourcerow').toggleClass('lms-ui-disabled', !cashSourceId)
+				.find('select').prop('disabled', !cashSourceId);
+		});
+	});
+
+</script>
+{/block}

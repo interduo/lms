@@ -1,0 +1,7 @@
+<select class="stb-subnet-selection">
+	{foreach $subnetlist as $subnet}
+		<option value="{$subnet.subnet_id}"
+			{if $subnet.subnet_name == $subnetname} selected{/if}
+			>{$subnet.subnet_name|escape}</option>
+	{/foreach}
+</select>

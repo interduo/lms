@@ -1,0 +1,7 @@
+{box title="Personal data processing agreement"}
+<div class="alert alert-danger">
+    {ConfigHelper::getConfig('userpanel.data_consent_text')|replace:"\n":"<br />"}
+    <br/><br/>
+    <form method="post" action="?m=info"><input type="hidden" name="csrf_token" value="{$csrf_token}"><button type="submit" class="btn btn-danger" name="consent" value="1">{trans("<!userpanel>Confirm")}</button></form>
+</div>
+{/box}

@@ -1,0 +1,36 @@
+<!--// $Id$ //-->
+<TABLE class="lmsbox lms-ui-sortable lms-ui-tab-container" id="netnodetickets">
+    <THEAD>
+	<TR class="hand lmsbox-titlebar" data-lmsbox-content="netnodeticketpanel">
+		<TD class="bold">
+			{icon name="helpdesk" class="lms-ui-sortable-handle" label='Tickets'}
+			({$queue|size})
+		</TD>
+		<TD class="text-right nobr">
+			{button type='link' href="?m=rtticketadd&netnodeid={$nodeinfo.id}"
+				icon='add' tip='Add new' label='Add'}
+		</TD>
+	</TR>
+    </THEAD>
+    <TBODY>
+	<TR id="netnodeticketpanel" style="display: none;">
+		<TD width="100%" colspan="2">
+			<TABLE class="lmsbox-inner lms-ui-background-cycle">
+				<THEAD>
+					{include "rt/rtheader.html"}
+				</THEAD>
+				<TBODY>
+					{include "rt/rtqueueviewbox.html"}
+				</TBODY>
+			</TABLE>
+		 </TD>
+	</TR>
+    </TBODY>
+</TABLE>
+<SCRIPT type="text/javascript">
+<!--
+if (getCookie('netnodeticketpanel') == '1') {
+	$('#netnodeticketpanel').show();
+}
+//-->
+</SCRIPT>

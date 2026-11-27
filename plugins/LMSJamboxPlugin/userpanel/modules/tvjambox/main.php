@@ -1,0 +1,88 @@
+<?php
+
+/*
+ *  LMS version 1.11-git
+ *
+ *  (C) Copyright 2001-2019 LMS Developers
+ *
+ *  Please, see the doc/AUTHORS for more information about authors!
+ *
+ *  This program is free software; you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License Version 2 as
+ *  published by the Free Software Foundation.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program; if not, write to the Free Software
+ *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,
+ *  USA.
+ *
+ *  $Id$
+ */
+
+global $LMS,$SMARTY,$SESSION,$DB, $LMSTV;
+
+//$cust_number = $LMSTV->ExistsInLMS($SESSION->id);
+$cust_number = $LMSTV->ExistsInLMS($SESSION->id);
+
+if (!empty($cust_number)) {
+    $cust_data              = $LMSTV->GetCustomer($SESSION->id);
+
+    $customertvjamboxaccounts   = $LMSTV->CustomerGetSubscriptions($SESSION->id, $cust_number);
+
+    if (!empty($customertvjamboxaccounts)) {
+        $subnetlist         = $LMSTV->SubnetList();
+        $tvmessagelist      = $LMSTV->MessagesList($SESSION->id, $cust_number);
+    }
+    $accblockednum          = 0;
+
+    foreach ($customertvjamboxaccounts as $key => $acc) {
+        if ($acc['acc_closed']) {
+            unset($customertvjamboxaccounts[$key]);
+        }
+        if (!$acc['acc_active']) {
+            $accblockednum++;
+        }
+    }
+    foreach ($customertvjamboxaccounts as $key => $acc) {
+        $stb_list = $LMSTV->AccountGetSTB($SESSION->id, $acc['account_id']);
+        foreach ($stb_list as $keys => $stb) {
+            foreach ($subnetlist as $keysu => $subnet) {
+                if ($subnet['subnet_id'] == $stb['subnet_id']) {
+                    $stb_list[$keys]['subnet_name'] = $subnet['subnet_name'];
+                }
+            }
+        }
+        foreach ($acc['subscriptions'] as $keyp => $pkg) {
+            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_list'] = array();
+            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_count'] = 0;
+            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_base'] = (bool)preg_match('/pkg_base/', $pkg['pkg_class']);
+            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'] = (int)str_replace(array("pkg_base", "pkg_device", "(", ")", ","), "", $pkg['pkg_class']);
+            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_left'] = $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'];
+
+            /** Wyciąga pakiety do upgradu **/
+//            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_for_upgrade'] = $LMSTV->GetPackagesForUpgrade($SESSION->id, $pkg['subscription_id']);
+            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_extra'] = $LMSTV->GetExtraPackagesForSubscription($SESSION->id, $pkg['subscription_id']);
+
+
+            foreach ($stb_list as $keys => $stb) {
+                if ($stb['cust_order_id'] == $pkg['cust_order_id']) {
+                    $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_list'][] = $stb;
+                    $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_count']++;
+                    $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_left']--;
+                }
+            }
+        }
+//        $customertvjamboxaccounts[$key]['can_add_package_list'] = $LMSTV->PackageGetAvail($SESSION->id, $acc['account_id']);
+    }
+}
+
+$SMARTY->assignByRef('cust_data', $cust_data);
+$SMARTY->assignByRef('customertvjamboxaccounts', $customertvjamboxaccounts);
+$SMARTY->assignByRef('subnetlist', $subnetlist);
+
+$SMARTY->display('module:tvjambox.html');

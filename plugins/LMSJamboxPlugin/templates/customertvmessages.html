@@ -1,0 +1,57 @@
+<!--// $Id$ //-->
+<table class="lmsbox lms-ui-tab-container lms-ui-sortable" id="jambox-messages">
+	<colgroup>
+		<col style="width: 99%;">
+		<col style="width: 1%;">
+	</colgroup>
+	<thead>
+		<tr id="jambox-messages-header" class="hand lmsbox-titlebar" data-lmsbox-content="jambox-messages-panel">
+			<td>
+				<img src="img/mailsms.gif" alt="" class="lms-ui-sortable-handle">
+				<span class="bold">Wiadomości wysłane na TV</span>
+			</td>
+			<td class="text-right nobr">
+				<a href="?m=tvmessagessend&customerid={$customerinfo.id}">{trans("New Message")} &raquo;</a>
+				<a href="?m=customerinfo&id={$customerinfo.id}&meldinger_delete_all={$customerinfo.id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wykasować wszystkie wiadomości temu klientowi?')">Usuń wszystkie <img src="img/cancel.gif"></A>
+			</td>
+		</tr>
+	</thead>
+	<tbody>
+		<tr id="jambox-messages-panel" style="display: none;">
+			<td colspan="2" class="text-center">
+				<i class="lms-ui-hourglass"></i>
+			</td>
+		</tr>
+	</tbody>
+</table>
+
+<script>
+
+	(function() {
+		$("#jambox-messages-panel").toggle(getStorageItem("jambox-messages-panel", "local") == "1");
+	})();
+
+	$(function() {
+		function loadMessagesList() {
+			$.ajax({
+				url: location.href.replace(/#.*$/, '') + '&oper=loadmessagelist',
+				dataType: "json",
+				method: "GET",
+				success: function(data) {
+					$('#jambox-messages-header').html(data['header']);
+					$('#jambox-messages-panel').replaceWith(data['list']);
+					$('#jambox-messages-panel').show();
+				}
+			})
+		}
+
+		if ($('#jambox-messages-panel').is(':visible')) {
+			loadMessagesList();
+		} else {
+			$('[data-lmsbox-content="jambox-messages-panel"]').one('click', function() {
+				loadMessagesList();
+			});
+		}
+	});
+
+</script>

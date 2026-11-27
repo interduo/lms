@@ -1,0 +1,84 @@
+<TABLE cellpadding="5" cellspacing="0" WIDTH="100%" class="table table-bordered table-condensed table-striped">
+    {foreach from=$customertvjamboxaccounts item=acc}
+        {if isset($total_price)}{$total_price = null}{/if}
+        {if $acc.acc_closed eq 0}
+                <th colspan="5" class="bg-primary lms-userpanel-table-header">Konto numer: <u><strong><font {if $acc.acc_active eq 0}style="background-color: red"{/if}>{$cust_data.cust_number}/{$acc.account_id}</font></strong></u> /
+                    Adres: {$acc.cust_i_street} {$acc.cust_i_home_nr} {$acc.cust_i_flat}, {$acc.cust_i_postal_code} {$acc.cust_i_city}
+                </th>
+            <tr>
+                <td>
+                    <TABLE cellpadding="5" cellspacing="0" WIDTH="100%" style="border-collapse:separate; border-spacing: 0 0.2em;">
+                        <tr>
+                            <td class="font-weight-bold">Pakiet:</td>
+                            <td class="font-weight-bold">{trans("Price:")}</td>
+                            <td class="font-weight-bold">Data aktywacji:</td>
+                            <td class="font-weight-bold">Data końca:</td>
+                            <td class="font-weight-bold" style="width: 1%;">Status:</td>
+                        </tr>
+                        {$now = date('Y-m-d')}
+                        {foreach from=$acc.subscriptions item=item}
+                            {cycle values="light,lucid" print=false}
+                            {if (!$item.sub_valid_from || $item.sub_valid_from < $now) && (!$item.sub_valid_to || $item.sub_valid_to >= $now)}
+                                <TR>
+                                    <td>{$item.pkg_name}</td>
+                                    <td>{if isset($item.price)}{$item.price|money_format}{if !isset($total_price)}{$total_price = $item.price}{else}{$total_price = $total_price + $item.price}{/if}{else}-{/if}</td>
+                                    <td>{$item.sub_valid_from}</td>
+                                    <td>{$item.sub_valid_to}</td>
+                                    <td>
+                                        {if $item.order_status_id eq 2}Oczekuje&nbsp;na&nbsp;instalację{/if}
+                                        {if $item.order_status_id eq 3}Zainstalowana{/if}
+                                    </td>
+                                </tr>
+
+                                {if $item.stb_count }
+                                    <tr>
+                                        <td></td>
+                                        <td colspan="4">
+                                            <table cellpadding="5" cellspacing="0" width="100%" {if $item.sub_valid_to != null && $item.sub_valid_to < '2011-01-30'}style="color: gray"{/if} class="userbox light">
+                                                <tr>
+                                                    <td colspan="3" align="center" class="font-weight-bold">
+                                                        {trans("Devices:")}
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="font-weight-bold">Model:</td>
+                                                    <td class="font-weight-bold">MAC:</td>
+                                                    <td class="font-weight-bold">Serial:</td>
+                                                </tr>
+                                                {foreach from=$item.stb_list item=stb}
+                                                    <tr onmouseover="addClass(this, 'highlight')" onmouseout="removeClass(this, 'highlight')">
+                                                        <td>{$stb.stb_model}</td>
+                                                        <td>{$stb.stb_mac}</td>
+                                                        <td>{$stb.stb_serial}</td>
+                                                    </tr>
+                                                {/foreach}
+                                            </table>
+                                        </td>
+                                    </tr>
+                                {/if}
+                            {/if}
+                            {foreachelse}
+                            <TR>
+                                <TD class="empty-table" colspan="5">
+                                    <p>Klient ma nie usług na tym koncie</p>
+                                </TD>
+                            </TR>
+                        {/foreach}
+                        <tr>
+                            <td></td>
+                            <td colspan="5" class="font-weight-bold">{trans("Total:")}{if isset($total_price)}{$total_price|money_format}{else}-{/if}</td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        {/if}
+        {foreachelse}
+        <TR>
+            <TD class="empty-table" colspan="5">
+                <p>&nbsp;</p>
+                <p>Klient nie posiada kont</p>
+                <p>&nbsp;</p>
+            </TD>
+        </TR>
+    {/foreach}
+</TABLE>
