@@ -21,10 +21,12 @@ function orderBy(&$data, $field, $dir)
     }
 
     usort($data, function ($a, $b) use ($dir, $field) {
+        $av = isset($a[$field]) ? (string) $a[$field] : '';
+        $bv = isset($b[$field]) ? (string) $b[$field] : '';
         if ($dir == 'asc') {
-            return strnatcmp(strtolower($a[$field]), strtolower($b[$field]));
+            return strnatcmp(strtolower($av), strtolower($bv));
         } else {
-            return strnatcmp(strtolower($b[$field]), strtolower($a[$field]));
+            return strnatcmp(strtolower($bv), strtolower($av));
         }
     });
 }

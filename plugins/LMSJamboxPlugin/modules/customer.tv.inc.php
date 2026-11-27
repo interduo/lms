@@ -47,23 +47,38 @@ if (isset($_GET['oper'])) {
             $cust_data              = $LMSTV->GetCustomer($customerid);
 
             $customertvjamboxaccounts   = $LMSTV->CustomerGetSubscriptions($customerid, $cust_number);
+            if (!is_array($customertvjamboxaccounts)) {
+                $customertvjamboxaccounts = array();
+            }
 
+            $subnetlist = array();
+            $tvmessagelist = array();
             if (!empty($customertvjamboxaccounts)) {
                 $subnetlist         = $LMSTV->SubnetList();
+                if (!is_array($subnetlist)) {
+                    $subnetlist = array();
+                }
                 $tvmessagelist      = $LMSTV->MessagesList($customerid, $cust_number);
+                if (!is_array($tvmessagelist)) {
+                    $tvmessagelist = array();
+                }
             }
             $accblockednum          = 0;
 
             foreach ($customertvjamboxaccounts as $key => $acc) {
-                if ($acc['acc_closed']) {
+                if (!empty($acc['acc_closed'])) {
                     unset($customertvjamboxaccounts[$key]);
+                    continue;
                 }
-                if (!$acc['acc_active']) {
+                if (empty($acc['acc_active'])) {
                     $accblockednum++;
                 }
             }
             foreach ($customertvjamboxaccounts as $key => $acc) {
                 $stb_list = $LMSTV->AccountGetSTB($customerid, $acc['account_id']);
+                if (!is_array($stb_list)) {
+                    $stb_list = array();
+                }
                 foreach ($stb_list as $keys => $stb) {
                     foreach ($subnetlist as $keysu => $subnet) {
                         if ($subnet['subnet_id'] == $stb['subnet_id']) {
@@ -71,11 +86,15 @@ if (isset($_GET['oper'])) {
                         }
                     }
                 }
-                foreach ($acc['subscriptions'] as $keyp => $pkg) {
+                $subscriptions = (isset($acc['subscriptions']) && is_array($acc['subscriptions']))
+                    ? $acc['subscriptions']
+                    : array();
+                $customertvjamboxaccounts[$key]['subscriptions'] = $subscriptions;
+                foreach ($subscriptions as $keyp => $pkg) {
                     $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_list'] = array();
                     $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_count'] = 0;
-                    $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_base'] = (bool)preg_match('/pkg_base/', $pkg['pkg_class']);
-                    $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'] = preg_match('/pkg_base\s*\(\s*(\d+)\s*\)/', $pkg['pkg_class'], $m)
+                    $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_base'] = (bool)preg_match('/pkg_base/', $pkg['pkg_class'] ?? '');
+                    $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'] = preg_match('/pkg_base\s*\(\s*(\d+)\s*\)/', $pkg['pkg_class'] ?? '', $m)
                         ? (int) $m[1]
                         : 0;
                     $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_left'] = $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'];
@@ -83,7 +102,8 @@ if (isset($_GET['oper'])) {
                     /** Wyciąga pakiety do upgradu **/
                     $pkg_for_upgrade = $LMSTV->GetPackagesForUpgrade($customerid, $pkg['subscription_id']);
                     $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_for_upgrade'] = is_array($pkg_for_upgrade) ? $pkg_for_upgrade : array();
-                    $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_extra'] = $LMSTV->GetExtraPackagesForSubscription($customerid, $pkg['subscription_id']);
+                    $pkg_extra = $LMSTV->GetExtraPackagesForSubscription($customerid, $pkg['subscription_id']);
+                    $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_extra'] = is_array($pkg_extra) ? $pkg_extra : array();
 
                     foreach ($stb_list as $keys => $stb) {
                         if ($stb['cust_order_id'] == $pkg['cust_order_id']) {
@@ -93,16 +113,20 @@ if (isset($_GET['oper'])) {
                         }
                     }
                 }
-                $customertvjamboxaccounts[$key]['can_add_package_list'] = $LMSTV->PackageGetAvail($customerid, $acc['account_id']);
+                $can_add = $LMSTV->PackageGetAvail($customerid, $acc['account_id']);
+                $customertvjamboxaccounts[$key]['can_add_package_list'] = is_array($can_add) ? $can_add : array();
             }
 
+            if (empty($tocheck) || !is_array($tocheck)) {
+                $tocheck = array();
+            }
+            if (!isset($toopen)) {
+                $toopen = null;
+            }
             $SMARTY->assignByRef('cust_data', $cust_data);
             $SMARTY->assignByRef('customertvjamboxaccounts', $customertvjamboxaccounts);
             $SMARTY->assignByRef('accblockednum', $accblockednum);
             $SMARTY->assignByRef('subnetlist', $subnetlist);
-            if (empty($tocheck) || !is_array($tocheck)) {
-                $tocheck = array();
-            }
             $SMARTY->assignByRef('tocheck', $tocheck);
             $SMARTY->assignByRef('tvmessagelist', $tvmessagelist);
             $SMARTY->assignByRef('toopen', $toopen);
@@ -183,13 +207,13 @@ try {
     }
 
     // dodawanie pakietow
-    if (!empty($_POST['pkglist']) && $_POST['pkglistdate']) {
+    if (!empty($_POST['pkglist']) && !empty($_POST['pkglistdate']) && !empty($_POST['account_id'])) {
+        $pkglist = array();
         try {
-            $pkglist = array();
             foreach ($_POST['pkglist'] as $key => $pkg) {
                 $pkglist[] = $key;
             }
-            if (!(int)$_POST['acttype']) {
+            if (!(int)($_POST['acttype'] ?? 0)) {
                 $res = (int)$LMSTV->PackagesAdd($customerid, $_POST['account_id'], $pkglist, $_POST['pkglistdate']);
             } else {
                 $res = (int)$LMSTV->PackagesEntitle($customerid, $_POST['account_id'], $pkglist, $_POST['pkglistdate']);
@@ -202,8 +226,11 @@ try {
         }
     }
 
-    // zmiana pinów
-    if (!empty($_POST['cust_master_pin']) && $_POST['cust_vod_pin']) {
+    // zmiana pinów (PIN "0" jest poprawny — nie używaj empty()/truthiness)
+    if (isset($_POST['cust_master_pin'], $_POST['cust_vod_pin'])
+        && $_POST['cust_master_pin'] !== ''
+        && $_POST['cust_vod_pin'] !== ''
+    ) {
         try {
             $LMSTV->UpdatePin($customerid, $_POST['cust_master_pin'], $_POST['cust_vod_pin']);
             $SESSION->redirect('?m=customerinfo&id='.$customerid);

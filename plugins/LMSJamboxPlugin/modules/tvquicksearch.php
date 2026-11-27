@@ -70,14 +70,15 @@ if (isset($_GET['ajax'])) { // support for AutoSuggest
     //  } else  $list = $_SESSION['stbsearch'];
     // print_r($_SESSION);
 
-    session_start();
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        session_start();
+    }
 
-    if (empty($_SESSION['stbsearch'])) {
-        //print_r("pobiera");
+    if (empty($_SESSION['stbsearch']) || !is_array($_SESSION['stbsearch'])) {
         $_SESSION['stbsearch'] = $LMSTV->stbGetRegistered('stock');
     }
-    $list = $_SESSION['stbsearch'];
-    
+    $list = is_array($_SESSION['stbsearch']) ? $_SESSION['stbsearch'] : array();
+
     $search = trim(strtolower(str_replace(":", "", $search)));
 
     $eglible=array();
@@ -86,16 +87,22 @@ if (isset($_GET['ajax'])) { // support for AutoSuggest
     $i = 10;
     if ($list) {
         foreach ($list as $idx => $row) {
+            if (!is_array($row) || empty($row['stb_mac'])) {
+                continue;
+            }
+            $stb_serial = isset($row['stb_serial']) ? (string) $row['stb_serial'] : '';
+            $stb_model = isset($row['stb_model']) ? $row['stb_model'] : '';
+            $stb_key = isset($row['stb_id']) ? $row['stb_id'] : $row['stb_mac'];
             if ((
                 strpos(strtolower(str_replace(":", "", $row['stb_mac'])), $search) !== false
-                || strpos(strtolower($row['stb_serial']), strtolower($search)) !== false
+                || strpos(strtolower($stb_serial), $search) !== false
             ) && (
-                empty($model[0]) || in_array($row['stb_model'], $model)
+                empty($model[0]) || in_array($stb_model, $model)
             )
             ) {
-                $actions[$row['stb_id']] = '';//?m=customerinfo&id='.$row['stb_id'];
-                $eglible[$row['stb_id']] = $row['stb_mac'];
-                $descriptions[$row['stb_id']] = $row['stb_serial']. ", ". $row['stb_model'];
+                $actions[$stb_key] = '';
+                $eglible[$stb_key] = $row['stb_mac'];
+                $descriptions[$stb_key] = $stb_serial . ", " . $stb_model;
                 $i --;
             }
             if ($i < 0) {

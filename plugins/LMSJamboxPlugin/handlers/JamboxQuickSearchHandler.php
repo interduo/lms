@@ -49,8 +49,11 @@ class JamboxQuickSearchHandler
                 if (DBVERSION >= '2019013100') {
                     $result = array();
 
-                    if (!empty($list)) {
+                    if (!empty($list) && is_array($list)) {
                         foreach ($list as $row) {
+                            if (!is_array($row) || empty($row['stb_mac'])) {
+                                continue;
+                            }
                             if (strpos(strtoupper($row['stb_mac']), strtoupper($search)) !== false && count($result) < 20) {
                                 $customer = $DB->GetRow(
                                     "SELECT id, (" . $DB->Concat('lastname', "' '", 'name') . ") AS name
@@ -65,7 +68,9 @@ class JamboxQuickSearchHandler
                                 $description = $customer['name'];
                                 $description_class = '';
                                 $action = '?m=customerinfo&id=' . $customer['id'] . '#tvaccountbox';
-                                $result[$row['id']] = compact('name', 'name_class', 'description', 'description_class', 'action');
+                                // SGT uses stb_id (not id) — wrong key collapses AJAX results
+                                $stb_key = isset($row['stb_id']) ? $row['stb_id'] : $row['stb_mac'];
+                                $result[$stb_key] = compact('name', 'name_class', 'description', 'description_class', 'action');
                             }
                         }
                     }
@@ -77,8 +82,11 @@ class JamboxQuickSearchHandler
                     $actions = array();
                     $descriptions = array();
 
-                    if (!empty($list)) {
+                    if (!empty($list) && is_array($list)) {
                         foreach ($list as $row) {
+                            if (!is_array($row) || empty($row['stb_mac'])) {
+                                continue;
+                            }
                             if (strpos(strtoupper($row['stb_mac']), strtoupper($search)) !== false && count($eglible) < 20) {
                                 $customer = $DB->GetRow(
                                     "SELECT id, (" . $DB->Concat('lastname', "' '", 'name') . ") AS name
@@ -88,9 +96,10 @@ class JamboxQuickSearchHandler
                                 if (empty($customer)) {
                                     continue;
                                 }
-                                $actions[$row['id']] = '?m=customerinfo&id=' . $customer['id'] . '#tvaccountbox';
-                                $eglible[$row['id']] = escape_js($row['stb_mac']);
-                                $descriptions[$row['id']] = escape_js($customer['name']);
+                                $stb_key = isset($row['stb_id']) ? $row['stb_id'] : $row['stb_mac'];
+                                $actions[$stb_key] = '?m=customerinfo&id=' . $customer['id'] . '#tvaccountbox';
+                                $eglible[$stb_key] = escape_js($row['stb_mac']);
+                                $descriptions[$stb_key] = escape_js($customer['name']);
                             }
                         }
                     }
