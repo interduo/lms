@@ -10,36 +10,28 @@
  *  1.2.1 23/08/2011 19:00:00
 */
 
-set_include_path(PLUGINS_DIR . DIRECTORY_SEPARATOR . LMSJamboxPlugin::PLUGIN_DIRECTORY_NAME
-    . DIRECTORY_SEPARATOR . 'lib' . PATH_SEPARATOR . get_include_path());
-
-/*
-require_once "Zend/Loader.php";
-require_once "Zend/XmlRpc/Client.php";
-require_once "Zend/Cache.php";
-require_once "Zend/Paginator.php";
-
-function __autoload($class)   {
-    Zend_Loader::loadClass($class);
-}
-*/
+use GuzzleHttp\Client as GuzzleHttpClient;
+use GuzzleHttp\Psr7\HttpFactory;
+use Laminas\XmlRpc\Client as XmlRpcClient;
 
 class send
 {
     private $h = null;
     private $auth_data = null;
+    private $server = null;
+    private $timeout = 10;
 
     public static function getInstance()
     {
-
         static $instance;
         if (!isset($instance)) {
             $c = __CLASS__;
             $instance = new $c;
 
             try {
-                $instance->h = new Zend_XmlRpc_Client(ConfigHelper::getConfig('jambox.server', 'https://sms.sgtsa.pl/sms/xmlrpc'));
-                $instance->h->getHttpClient()->setHeaders(array('User-Agent: LMS SGT'));
+                $instance->server = ConfigHelper::getConfig('jambox.server', 'https://sms.sgtsa.pl/sms/xmlrpc');
+                $instance->timeout = intval(ConfigHelper::getConfig('jambox.http_timeout', 10));
+                $instance->h = $instance->createClient($instance->timeout);
                 $password = ConfigHelper::getConfig('jambox.password');
                 if (!preg_match('/^[0-9a-f]{32}$/', $password)) {
                     $password = md5($password);
@@ -54,13 +46,31 @@ class send
         }
         return $instance;
     }
+
+    private function createClient($timeout)
+    {
+        $httpFactory = new HttpFactory();
+        $httpClient = new JamboxXmlRpcHttpClient(
+            new GuzzleHttpClient(array(
+                'timeout' => (int) $timeout,
+                'http_errors' => false,
+            )),
+            'LMS SGT'
+        );
+
+        $client = new XmlRpcClient($this->server, $httpClient, $httpFactory, $httpFactory);
+        // SGT API does not need system.* introspection; avoid an extra round-trip per call.
+        $client->setSkipSystemLookup(true);
+
+        return $client;
+    }
+
     public function setTimeout($timeout)
     {
-        if (!$this->h) {
-            throw new Exception('Jambox API client is not initialized');
-        }
-        $this->h->getHttpClient()->setConfig(array('timeout' => $timeout));
+        $this->timeout = (int) $timeout;
+        $this->h = $this->createClient($this->timeout);
     }
+
     public function get($name, $params = array())
     {
         if (!$this->h) {
@@ -70,9 +80,10 @@ class send
         try {
             return $this->h->call($name, $params);
         } catch (Exception $e) {
-            throw new Exception($e->getMessage(), $e->getCode());
+            throw new Exception($e->getMessage(), (int) $e->getCode(), $e);
         }
     }
+
     public function dump_backtrace()
     {
         $t = debug_backtrace();
@@ -84,6 +95,7 @@ class send
         }
         return $tmp;
     }
+
     public function getHandle()
     {
         return $this->h;
@@ -105,29 +117,16 @@ class LMSTV extends LMS
         parent::__construct($DB, $AUTH, $SYSLOG);
         $this->s = send::getInstance();
         $this->smsurl = substr(ConfigHelper::getConfig('jambox.server', 'https://sms.sgtsa.pl/sms/xmlrpc'), 0, -6);
-        $frontendOptions = array(
-            'lifetime' => ConfigHelper::getConfig('jambox.cache_lifetime', 472000),
-            'debug_header' => true, // for debugging
-            'regexps' => array(
-                '^/$' => array('cache' => true),
-                '^/index/' => array('cache' => true),
-                '^/article/' => array('cache' => false),
-                '^/article/view/' => array(
-                    'cache' => true,
-                    'cache_with_post_variables' => true,
-                    'make_id_with_post_variables' => true,
-                ),
-            ),
+        $this->tv_cache = new JamboxFileCache(
+            PLUGINS_DIR . DIRECTORY_SEPARATOR . LMSJamboxPlugin::PLUGIN_DIRECTORY_NAME . DIRECTORY_SEPARATOR . 'tmp',
+            intval(ConfigHelper::getConfig('jambox.cache_lifetime', 472000))
         );
-        $backendOptions = array('cache_dir' => PLUGINS_DIR . DIRECTORY_SEPARATOR . LMSJamboxPlugin::PLUGIN_DIRECTORY_NAME
-            . DIRECTORY_SEPARATOR . 'tmp');
-        $this->tv_cache = Zend_Cache::factory('Page', 'File', $frontendOptions, $backendOptions);
         $_SESSION['tv_cache'] = ConfigHelper::checkValue(ConfigHelper::getConfig('jambox.cache', '1'));
         $this->s->setTimeout(intval(ConfigHelper::getConfig('jambox.http_timeout', 10)));
     }
     public function cleanCache()
     {
-        $this->tv_cache->clean(Zend_Cache::CLEANING_MODE_ALL);
+        $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_ALL);
     }
 
     public function setDivision($division_id)
@@ -159,7 +158,7 @@ class LMSTV extends LMS
 
         $where = array('id > 0');
         $args = array();
-        if ($id !== '' && $id !== null) {
+        if ($id !== '' && $id !== null && $id !== false && $id !== '0') {
             $where[] = 'group_id = ?';
             $args[] = (int) $id;
         }
@@ -262,7 +261,7 @@ class LMSTV extends LMS
             }
             $this->_cleanCustomerCache($customerid);
             if ($_SESSION['tv_cache']) {
-                $this->tv_cache->clean(Zend_Cache::CLEANING_MODE_MATCHING_ANY_TAG, array('customer'));
+                $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('customer'));
             }
             return $cust_number;
     }
@@ -297,7 +296,7 @@ class LMSTV extends LMS
         $this->s->get('custEdit', array($cust_data['cust_number'], $cust_data));
         $this->_cleanCustomerCache($cust_data['cust_external_id']);
         if ($_SESSION['tv_cache']) {
-            $this->tv_cache->clean(Zend_Cache::CLEANING_MODE_MATCHING_ANY_TAG, array('customer'));
+            $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('customer'));
         }
     }
     public function CustomerGetNumber($id)
@@ -473,14 +472,14 @@ class LMSTV extends LMS
         if ($cust_number !== null && $cust_number !== '' && $cust_number !== false) {
             $res = $this->s->get('meldingerDel', array(null, (string) $cust_number));
             if ($_SESSION['tv_cache']) {
-                $this->tv_cache->clean(Zend_Cache::CLEANING_MODE_MATCHING_ANY_TAG, array('customermsgs', 'customermsgs'.$customerid));
+                $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('customermsgs', 'customermsgs'.$customerid));
             }
         }
         if (is_array($ids)) {
             $res = $this->s->get('meldingerDel', array($ids));
         }
         if ($_SESSION['tv_cache']) {
-            $this->tv_cache->clean(Zend_Cache::CLEANING_MODE_MATCHING_ANY_TAG, array('customermsgs'));
+            $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('customermsgs'));
         }
         return $res;
     }
@@ -492,7 +491,7 @@ class LMSTV extends LMS
         }
         $res = $this->s->get('meldingerSend', array($cust_number, $msg_body, $msg_teaser_valid_from, $msg_teaser_valid_to, $msg_body_extended, $msg_valid_from, $msg_valid_to, $msg_prio, $msg_show_priority));
         if ($_SESSION['tv_cache']) {
-            $this->tv_cache->clean(Zend_Cache::CLEANING_MODE_MATCHING_ANY_TAG, array('customermsgs', 'customermsgs'.$customerid));
+            $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('customermsgs', 'customermsgs'.$customerid));
         }
         return $res;
     }
@@ -636,7 +635,7 @@ class LMSTV extends LMS
     public function SubnetSplit($subnet_id, $subnet_name1 = "", $subnet_name2 = "")
     {
         if ($_SESSION['tv_cache']) {
-            $this->tv_cache->clean(Zend_Cache::CLEANING_MODE_MATCHING_ANY_TAG, array('subnetlist'));
+            $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('subnetlist'));
         }
         $this->_cleanCustomerCache();
         $this->_cleanSTBListCache();
@@ -685,7 +684,7 @@ class LMSTV extends LMS
             $this->s->get('custEdit', array($cust_number, $cust_data));
             $this->_cleanCustomerCache($customerid);
             if ($_SESSION['tv_cache']) {
-                $this->tv_cache->clean(Zend_Cache::CLEANING_MODE_MATCHING_ANY_TAG, array('customer'));
+                $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('customer'));
             }
         }
         return $cust_number;
@@ -693,13 +692,13 @@ class LMSTV extends LMS
     private function _cleanCustomerCache($customerid = null)
     {
         if ($_SESSION['tv_cache']) {
-            $this->tv_cache->clean(Zend_Cache::CLEANING_MODE_MATCHING_ANY_TAG, array('customer'.$customerid));
+            $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('customer'.$customerid));
         }
     }
     private function _cleanSTBListCache()
     {
         if ($_SESSION['tv_cache']) {
-            $this->tv_cache->clean(Zend_Cache::CLEANING_MODE_MATCHING_ANY_TAG, array('stblist'));
+            $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('stblist'));
         }
     }
 

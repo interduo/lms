@@ -3,18 +3,21 @@ Wtyczka Jambox do LMS
 WYMAGANIA
 
 Paczki systemowe php-dom, php-calendar
+Zależność Composer: laminas/laminas-xmlrpc (oraz guzzlehttp/guzzle już wymagane przez LMS)
 
 INSTALACJA
 
 1) Wtyczkę umieszczamy w katalogu <lms-path>/plugins/LMSJamboxPlugin
-2) Tworzymy dowiązanie symboliczne w katalogu img LMS-a o nazwie LMSJamboxPlugin
+2) W katalogu LMS uruchamiamy: composer require laminas/laminas-xmlrpc
+   (jeśli jeszcze nie jest w composer.json)
+3) Tworzymy dowiązanie symboliczne w katalogu img LMS-a o nazwie LMSJamboxPlugin
 do katalogu ../plugins/LMSJamboxPlugin/img
-3) Aktywujemy wtyczkę z poziomu menu "Konfiguracja"/"Wtyczki" LMS-a.
-4) Katalog <lms-path>/plugins/LMSJamboxPlugin/tmp uczynić zapisywalnym dla serwera
+4) Aktywujemy wtyczkę z poziomu menu "Konfiguracja"/"Wtyczki" LMS-a.
+5) Katalog <lms-path>/plugins/LMSJamboxPlugin/tmp uczynić zapisywalnym dla serwera
 www, np.
 	chmod u+w <lms-path>/plugins/LMSJamboxPlugin/tmp
 	chown apache <lms-path>/plugins/LMSJamboxPlugin/tmp
-5) W CentOS 7 lub 8 ustawiamy odpowiednie zasady etykietowania SELinux katalogu "tmp"
+6) W CentOS 7 lub 8 ustawiamy odpowiednie zasady etykietowania SELinux katalogu "tmp"
 wtyczki, np:
 	semanage fcontext -a -t httpd_sys_rw_content_t "<lms-path>/plugins/LMSJamboxPlugin/tmp(/.*)?"
 	restorecon -R <lms-path>/plugins/LMSJamboxPlugin/tmp

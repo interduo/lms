@@ -77,9 +77,9 @@ foreach ($list as $key => $l) {
 }
 orderBy($list, $order, $direction);
 
-$list = Zend_Paginator::factory($list);
-$list->setItemCountPerPage(25);
-$list->setCurrentPageNumber($page);
+if ($page > 0) {
+    $list = array_values(array_slice($list, ($page - 1) * $ppage, $ppage));
+}
 
 $SMARTY->assign('order', $order);
 $SMARTY->assign('direction', $direction);
