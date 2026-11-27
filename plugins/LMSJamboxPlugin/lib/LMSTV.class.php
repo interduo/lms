@@ -181,11 +181,106 @@ class LMSTV extends LMS
             $args
         );
     }
+    /**
+     * Whether a TV customer number is present (do not use (int) cast — numbers may be non-numeric).
+     */
+    public function isTvCustNumberSet($cust_number)
+    {
+        return $cust_number !== null && $cust_number !== false && $cust_number !== '';
+    }
+
+    /**
+     * Resolve LMS customer id from SGT cust_external_id (numeric id, customerextids, or legacy extid).
+     */
+    public function resolveLmsCustomerIdByExternalId($cust_external_id, $divisionid = null)
+    {
+        if ($cust_external_id === null || $cust_external_id === false || $cust_external_id === '') {
+            return null;
+        }
+
+        $cust_external_id = (string) $cust_external_id;
+
+        if (preg_match('/^[0-9]+$/', $cust_external_id)) {
+            $sql = 'SELECT id FROM customers WHERE id = ?';
+            $args = array($cust_external_id);
+            if ($divisionid) {
+                $sql .= ' AND divisionid = ?';
+                $args[] = (int) $divisionid;
+            }
+            $id = $this->DB->GetOne($sql, $args);
+            return $id ? (int) $id : null;
+        }
+
+        if ($this->DB->ResourceExists('customerextids', LMSDB::RESOURCE_TYPE_TABLE)) {
+            $sql = 'SELECT c.id FROM customers c
+                JOIN customerextids ce ON ce.customerid = c.id
+                WHERE ce.extid = ?';
+            $args = array($cust_external_id);
+            if ($divisionid) {
+                $sql .= ' AND c.divisionid = ?';
+                $args[] = (int) $divisionid;
+            }
+            $sql .= ' ORDER BY c.id ASC LIMIT 1';
+            $id = $this->DB->GetOne($sql, $args);
+            return $id ? (int) $id : null;
+        }
+
+        if ($this->DB->ResourceExists('customers.extid', LMSDB::RESOURCE_TYPE_COLUMN)) {
+            $sql = 'SELECT id FROM customers WHERE extid = ?';
+            $args = array($cust_external_id);
+            if ($divisionid) {
+                $sql .= ' AND divisionid = ?';
+                $args[] = (int) $divisionid;
+            }
+            $sql .= ' ORDER BY id ASC LIMIT 1';
+            $id = $this->DB->GetOne($sql, $args);
+            return $id ? (int) $id : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * Bind LMS customer to SGT cust_number exclusively (clears the number from any other LMS customer).
+     * Returns true when the target customer holds the number afterwards.
+     */
+    public function assignTvCustNumber($customerid, $cust_number, $divisionid = null)
+    {
+        $customerid = (int) $customerid;
+        $cust_number = (string) $cust_number;
+        if ($customerid <= 0 || !$this->isTvCustNumberSet($cust_number)) {
+            return false;
+        }
+
+        $this->DB->Execute(
+            'UPDATE customers SET tv_cust_number = NULL WHERE tv_cust_number = ? AND id <> ?',
+            array($cust_number, $customerid)
+        );
+
+        $sql = 'UPDATE customers SET tv_cust_number = ? WHERE id = ?';
+        $args = array($cust_number, $customerid);
+        if ($divisionid) {
+            $sql .= ' AND divisionid = ?';
+            $args[] = (int) $divisionid;
+        }
+        $this->DB->Execute($sql, $args);
+
+        $bound = $this->DB->GetOne(
+            'SELECT id FROM customers WHERE id = ? AND tv_cust_number = ?',
+            array($customerid, $cust_number)
+        );
+
+        return !empty($bound);
+    }
+
     public function CustomerExport($customerid)
     {
         $customeradd = $this->DB->GetRow('SELECT c.* FROM '
             . ($this->DB->ResourceExists('customeraddressview', LMSDB::RESOURCE_TYPE_VIEW) ? 'customeraddressview' : 'customers') .' c
 			WHERE c.id = ?', array($customerid));
+        if (empty($customeradd) || empty($customeradd['id'])) {
+            throw new Exception('Customer not found in LMS');
+        }
         $customeradd['emails'] = $this->DB->GetCol('SELECT contact FROM customercontacts
 			WHERE customerid = ? AND (type & ?) > 0', array($customerid, CONTACT_EMAIL));
         if (empty($customeradd['emails'])) {
@@ -196,16 +291,20 @@ class LMSTV extends LMS
         if (empty($customeradd['phones'])) {
             $customeradd['phones'] = array();
         }
-        if ($customeradd['tv_cust_number']) {
+        if ($this->isTvCustNumberSet($customeradd['tv_cust_number'])) {
             $mode = 'edit';
             $cust_number = $customeradd['tv_cust_number'];
         } else {
             $mode = 'add';
             $cust_number = null;
             $cust_list = $this->CustomerList();
+            // null means API failure — do not create a duplicate in SGT
+            if ($cust_list === null) {
+                throw new Exception('Unable to fetch SGT customer list');
+            }
             if (!empty($cust_list)) {
                 foreach ($cust_list as $cust) {
-                    if ($cust['cust_external_id'] == $customerid) {
+                    if (isset($cust['cust_external_id']) && (string) $cust['cust_external_id'] === (string) $customerid) {
                         $mode = 'edit';
                         $cust_number = $cust['cust_number'];
                         break;
@@ -234,6 +333,7 @@ class LMSTV extends LMS
                 'cust_name'         => lms_ucwords(empty($customeradd['name']) ? 'FIRMA' : $customeradd['name']),
                 'cust_surname'      => lms_ucwords($customeradd['lastname']),
                 'cust_pesel'        => $customeradd['ssn'],
+                'cust_nip'          => $customeradd['ten'],
                 'cust_m_city'       => $customeradd['city'],
                 'cust_m_postal_code'    => $customeradd['zip'],
                 'cust_m_street' => $customeradd['street'],
@@ -251,13 +351,21 @@ class LMSTV extends LMS
             $cust_data['cust_phone1'] = empty($customeradd['phones']) ? '' : $customeradd['phones'][0];
             $cust_data['cust_phone2'] = count($customeradd['phones']) >= 2 ? $customeradd['phones'][1] : '';
             if ($mode == 'edit') {
-                $this->DB->Execute('UPDATE customers SET tv_cust_number=? WHERE id=?', array($cust_number, $customerid));
+                // SGT first — avoid LMS-only binding when API fails
                 $this->s->get('custEdit', array($cust_number, $cust_data));
+                if (!$this->assignTvCustNumber($customerid, $cust_number)) {
+                    throw new Exception('Failed to bind tv_cust_number in LMS');
+                }
             } else {
                 $cust_data['cust_vod_pin']      = rand(1000, 9999);
                 $cust_data['cust_master_pin']   = rand(1000, 9999);
                 $cust_number = $this->s->get('custAdd', array($cust_data));
-                $this->DB->Execute('UPDATE customers SET tv_cust_number=? WHERE id=?', array($cust_number, $customerid));
+                if (!$this->isTvCustNumberSet($cust_number)) {
+                    throw new Exception('SGT custAdd did not return cust_number');
+                }
+                if (!$this->assignTvCustNumber($customerid, $cust_number)) {
+                    throw new Exception('Failed to bind tv_cust_number in LMS after custAdd');
+                }
             }
             $this->_cleanCustomerCache($customerid);
             if ($_SESSION['tv_cache']) {
@@ -265,62 +373,44 @@ class LMSTV extends LMS
             }
             return $cust_number;
     }
-    public function CustomerUpdateExternalID($cust_data)
+    public function CustomerUpdateExternalID($cust_data, $divisionid = null)
     {
-        if (preg_match('/^[0-9]+$/', $cust_data['cust_external_id'])) {
-            $this->DB->Execute(
-                'UPDATE customers SET tv_cust_number = ? WHERE id = ?',
-                array(
-                    $cust_data['cust_number'],
-                    $cust_data['cust_external_id'],
-                )
-            );
-        } elseif ($this->DB->ResourceExists('customerextids', LMSDB::RESOURCE_TYPE_TABLE)) {
-            $this->DB->Execute(
-                'UPDATE customers SET tv_cust_number = ?
-                WHERE id = (SELECT customerid FROM customerextids WHERE extid = ? LIMIT 1)',
-                array(
-                    $cust_data['cust_number'],
-                    $cust_data['cust_external_id'],
-                )
-            );
-        } elseif ($this->DB->ResourceExists('customers.extid', LMSDB::RESOURCE_TYPE_COLUMN)) {
-            $this->DB->Execute(
-                'UPDATE customers SET tv_cust_number = ? WHERE extid = ?',
-                array(
-                    $cust_data['cust_number'],
-                    $cust_data['cust_external_id'],
-                )
-            );
+        $lms_id = $this->resolveLmsCustomerIdByExternalId(
+            isset($cust_data['cust_external_id']) ? $cust_data['cust_external_id'] : null,
+            $divisionid
+        );
+        if (!$lms_id || !$this->isTvCustNumberSet(isset($cust_data['cust_number']) ? $cust_data['cust_number'] : null)) {
+            return false;
         }
+
+        // Always store numeric LMS id in SGT
+        $cust_data['cust_external_id'] = $lms_id;
         $this->s->get('custEdit', array($cust_data['cust_number'], $cust_data));
-        $this->_cleanCustomerCache($cust_data['cust_external_id']);
-        if ($_SESSION['tv_cache']) {
+
+        if (!$this->assignTvCustNumber($lms_id, $cust_data['cust_number'], $divisionid)) {
+            return false;
+        }
+
+        $this->_cleanCustomerCache($lms_id);
+        if (!empty($_SESSION['tv_cache'])) {
             $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('customer'));
         }
+        return true;
     }
     public function CustomerGetNumber($id)
     {
         $cust_number = $this->DB->GetOne('SELECT tv_cust_number FROM customers WHERE id = ?', array($id));
-        if ($cust_number) {
-            return $cust_number;
-        } else {
-            return false;
-        }
+        return $this->isTvCustNumberSet($cust_number) ? $cust_number : false;
     }
     public function ExistsInLMS($customerid)
     {
         $cust_number = $this->DB->GetOne('SELECT tv_cust_number FROM customers WHERE id = ?', array($customerid));
-        if ($cust_number) {
-            return $cust_number;
-        } else {
-            return false;
-        }
+        return $this->isTvCustNumberSet($cust_number) ? $cust_number : false;
     }
     public function GetCustomer($id, $short = false)
     {
         $data['tv_cust_number'] = $this->DB->GetOne('SELECT tv_cust_number FROM customers WHERE id = ?', array($id));
-        if ((int)$data['tv_cust_number']) {
+        if ($this->isTvCustNumberSet($data['tv_cust_number'])) {
             $data = $this->CustomerList($data['tv_cust_number']);
         }
         return $data;
@@ -397,7 +487,7 @@ class LMSTV extends LMS
     }
     public function AccountAdd($cust_number, $customerid, $acc_data)
     {
-        if (!(int)$cust_number) {
+        if (!$this->isTvCustNumberSet($cust_number)) {
             $cust_number = $this->CustomerExport($customerid);
         }
         $this->_cleanCustomerCache($customerid);
@@ -429,7 +519,7 @@ class LMSTV extends LMS
     {
         $cache_name = __FUNCTION__ . ($this->division_id ? '_' . $this->division_id : '') . '_' . $cust_number;
         $id = null;
-        if ((int)$cust_number) {
+        if ($this->isTvCustNumberSet($cust_number)) {
             $id = $this->DB->GetOne('SELECT id FROM customers WHERE tv_cust_number = ?', array($cust_number));
         }
         if (!$_SESSION['tv_cache'] || !$res = $this->tv_cache->load($cache_name)) {

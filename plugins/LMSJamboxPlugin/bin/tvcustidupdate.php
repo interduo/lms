@@ -180,89 +180,144 @@ $customers = $LMSTV->CustomerList();
 $customer_external_id = isset($options['customer-external-id']);
 $incremental = isset($options['incremental']);
 
+if ($customers === null) {
+    die(($quiet ? '' : 'Błąd pobierania listy klientów z SGT – pomijam aktualizację powiązań.' . PHP_EOL));
+}
+
 if (empty($customers)) {
     die(($quiet ? '' : 'Brak klientów z SGT – pomijam aktualizację powiązań.' . PHP_EOL));
 }
 
-if (!$incremental) {
-    // clear all local <-> SGT customer bindings
-    $DB->Execute(
-        'UPDATE customers SET tv_cust_number = NULL'
-        . ($divisionid ? ' WHERE divisionid = ' . $divisionid : '')
-    );
-}
+$log = function ($message) use ($quiet) {
+    if (!$quiet) {
+        echo $message . PHP_EOL;
+    }
+};
+
+/**
+ * Match LMS customer by PESEL then NIP (unique match only). Tries NIP when PESEL is absent or unmatched.
+ */
+$matchByPeselOrNip = function ($r) use ($DB, $divisionid, $log) {
+    $cust_external_id = null;
+    $ssn = preg_replace('/[^0-9]/', '', isset($r['cust_pesel']) ? $r['cust_pesel'] : '');
+    $ten = preg_replace('/[^0-9]/', '', isset($r['cust_nip']) ? $r['cust_nip'] : '');
+    $div_sql = $divisionid ? ' AND divisionid = ' . intval($divisionid) : '';
+
+    if (!empty($ssn) && !preg_match('/^0+$/', $ssn)) {
+        $log('Dopasowuję klienta w LMS na podstawie PESEL (' . $ssn . ').');
+        $matches = $DB->GetCol(
+            'SELECT id FROM customers
+            WHERE REPLACE(REPLACE(REPLACE(ssn, \' \', \'\'), \'-\', \'\'), \'\t\', \'\') = ?'
+            . $div_sql,
+            array($ssn)
+        );
+        if (is_array($matches) && count($matches) === 1) {
+            return $matches[0];
+        }
+        if (is_array($matches) && count($matches) > 1) {
+            $log('Wieloznaczne dopasowanie PESEL – pomijam PESEL.');
+        }
+    }
+
+    if (!empty($ten)) {
+        $log('Dopasowuję klienta w LMS na podstawie NIP (' . $ten . ').');
+        $matches = $DB->GetCol(
+            'SELECT id FROM customers
+            WHERE REPLACE(REPLACE(REPLACE(ten, \' \', \'\'), \'-\', \'\'), \'\t\', \'\') = ?'
+            . $div_sql,
+            array($ten)
+        );
+        if (is_array($matches) && count($matches) === 1) {
+            return $matches[0];
+        }
+        if (is_array($matches) && count($matches) > 1) {
+            $log('Wieloznaczne dopasowanie NIP – pomijam.');
+        }
+    }
+
+    return null;
+};
+
+// Full sync: do NOT wipe upfront (avoids permanent unbind when SGT row has no external id).
+// Bindings not confirmed in this run are cleared at the end.
+$bound_numbers = array();
 
 foreach ($customers as $key => $r) {
-    if ($incremental && $DB->GetOne('SELECT 1 FROM customers WHERE tv_cust_number = ?', array($r['cust_number']))) {
+    $cust_number = isset($r['cust_number']) ? (string) $r['cust_number'] : '';
+    if ($cust_number === '') {
         continue;
     }
+
+    $expected_lms_id = null;
+    if (!empty($r['cust_external_id'])) {
+        $expected_lms_id = $LMSTV->resolveLmsCustomerIdByExternalId($r['cust_external_id'], $divisionid);
+    }
+
+    if ($incremental) {
+        $current_owner = $DB->GetOne(
+            'SELECT id FROM customers WHERE tv_cust_number = ?' . ($divisionid ? ' AND divisionid = ' . intval($divisionid) : '') . ' LIMIT 1',
+            array($cust_number)
+        );
+        // Skip only when already correctly bound to the expected LMS customer
+        if ($current_owner && $expected_lms_id && (int) $current_owner === (int) $expected_lms_id) {
+            $bound_numbers[$cust_number] = true;
+            continue;
+        }
+        // Also skip when bound and SGT has no external id yet (unless -e will try to fix)
+        if ($current_owner && empty($r['cust_external_id']) && !$customer_external_id) {
+            $bound_numbers[$cust_number] = true;
+            continue;
+        }
+    }
+
     if (empty($r['cust_external_id'])) {
-        echo 'Klient pobrany z SGT (' . $r['cust_number'] . ') nie ma powiązania z klientem w LMS.' . PHP_EOL;
+        $log('Klient pobrany z SGT (' . $cust_number . ') nie ma powiązania z klientem w LMS.');
         if ($customer_external_id) {
-            $cust_external_id = null;
-            $ssn = preg_replace('/[^0-9]/', '', $r['cust_pesel']);
-            $ten = preg_replace('/[^0-9]/', '', $r['cust_nip']);
-            if (!empty($ssn) && !preg_match('/^0+$/', $ssn)) {
-                echo 'Dopasowuję klienta w LMS na podstawie PESEL (' . $ssn . ').' . PHP_EOL;
-                $matches = $DB->GetCol(
-                    'SELECT id FROM customers WHERE REPLACE(ssn, \' \', \'\') = ?' . ($divisionid ? ' AND divisionid = ' . $divisionid : ''),
-                    array($ssn)
-                );
-                if (is_array($matches) && count($matches) === 1) {
-                    $cust_external_id = $matches[0];
-                } elseif (is_array($matches) && count($matches) > 1) {
-                    echo 'Wieloznaczne dopasowanie PESEL – pomijam.' . PHP_EOL;
+            $matched_id = $matchByPeselOrNip($r);
+            if ($matched_id) {
+                $log('Dopasowano klienta w LMS (' . $matched_id . ').');
+                $r['cust_external_id'] = $matched_id;
+                if ($LMSTV->CustomerUpdateExternalID($r, $divisionid)) {
+                    $bound_numbers[$cust_number] = true;
+                } else {
+                    $log('Nie udało się zapisać powiązania dla SGT ' . $cust_number . ' / LMS ' . $matched_id . '.');
                 }
-            } elseif (!empty($ten)) {
-                echo 'Dopasowuję klienta w LMS na podstawie NIP (' . $ten . ').' . PHP_EOL;
-                $matches = $DB->GetCol(
-                    'SELECT id FROM customers WHERE REPLACE(REPLACE(ten, \' \', \'\'), \'-\', \'\') = ?' . ($divisionid ? ' AND divisionid = ' . $divisionid : ''),
-                    array($ten)
-                );
-                if (is_array($matches) && count($matches) === 1) {
-                    $cust_external_id = $matches[0];
-                } elseif (is_array($matches) && count($matches) > 1) {
-                    echo 'Wieloznaczne dopasowanie NIP – pomijam.' . PHP_EOL;
-                }
-            }
-            if ($cust_external_id) {
-                echo 'Dopasowano klienta w LMS (' . $cust_external_id . ').' . PHP_EOL;
-                $r['cust_external_id'] = $cust_external_id;
-                $LMSTV->CustomerUpdateExternalID($r);
             } else {
-                echo 'Brak dopasowania!' . PHP_EOL;
+                $log('Brak dopasowania!');
             }
         }
+        continue;
+    }
+
+    $lms_id = $LMSTV->resolveLmsCustomerIdByExternalId($r['cust_external_id'], $divisionid);
+    if (!$lms_id) {
+        $log('Brak klienta LMS dla cust_external_id=' . $r['cust_external_id']
+            . ' (SGT ' . $cust_number . ') – pomijam.');
+        continue;
+    }
+
+    $log('Tworzę powiązanie klienta w LMS (' . $lms_id . ') z klientem pobranym z SGT (' . $cust_number . ').');
+    // Existing SGT external id: bind LMS only (no mass custEdit). Exclusive assign clears duplicates.
+    if ($LMSTV->assignTvCustNumber($lms_id, $cust_number, $divisionid)) {
+        $bound_numbers[$cust_number] = true;
     } else {
-        echo 'Tworzę powiązanie klienta w LMS (' . $r['cust_external_id'] . ') z klientem pobranym z SGT (' . $r['cust_number'] . ').' . PHP_EOL;
-        if (preg_match('/^[0-9]+$/', $r['cust_external_id'])) {
-            $DB->Execute(
-                'UPDATE customers SET tv_cust_number = ? WHERE id = ?' . ($divisionid ? ' AND divisionid = ' . $divisionid : ''),
-                array(
-                    $r['cust_number'],
-                    $r['cust_external_id'],
-                )
-            );
-        } elseif ($DB->ResourceExists('customerextids', LMSDB::RESOURCE_TYPE_TABLE)) {
-            $DB->Execute(
-                'UPDATE customers SET tv_cust_number = ?
-                WHERE id = (SELECT customerid FROM customerextids WHERE extid = ? LIMIT 1)'
-                . ($divisionid ? ' AND divisionid = ' . $divisionid : ''),
-                array(
-                    $r['cust_number'],
-                    $r['cust_external_id'],
-                )
-            );
-        } elseif ($DB->ResourceExists('customers.extid', LMSDB::RESOURCE_TYPE_COLUMN)) {
-            $DB->Execute(
-                'UPDATE customers SET tv_cust_number = ? WHERE extid = ?' . ($divisionid ? ' AND divisionid = ' . $divisionid : ''),
-                array(
-                    $r['cust_number'],
-                    $r['cust_external_id'],
-                )
-            );
-        } else {
-            echo 'Brak wsparcia dla zewnętrznego identyfikatora klienta w tej wersji LMS.' . PHP_EOL;
+        $log('Nie utworzono powiązania (LMS id=' . $lms_id . ', SGT=' . $cust_number . ').');
+    }
+}
+
+if (!$incremental) {
+    // Drop stale LMS bindings whose SGT numbers were not confirmed in this run
+    $stale = $DB->GetAll(
+        'SELECT id, tv_cust_number FROM customers WHERE tv_cust_number IS NOT NULL AND tv_cust_number <> \'\''
+        . ($divisionid ? ' AND divisionid = ' . intval($divisionid) : '')
+    );
+    if (!empty($stale)) {
+        foreach ($stale as $row) {
+            if (!isset($bound_numbers[$row['tv_cust_number']])) {
+                $DB->Execute('UPDATE customers SET tv_cust_number = NULL WHERE id = ?', array($row['id']));
+                $log('Usunięto niepotwierdzone powiązanie LMS id=' . $row['id']
+                    . ' (tv_cust_number=' . $row['tv_cust_number'] . ').');
+            }
         }
     }
 }

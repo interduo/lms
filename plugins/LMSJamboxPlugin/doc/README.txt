@@ -58,7 +58,13 @@ tvbilling.php - zależnie od ustawienia jambox.tvbilling_addinvoices
 tvcustidupdate.php - pozwala zaktualizować id klientów pobranych z bazy SGT
     w bazie klientów w LMS (aktualizacja pola 'tv_cust_number' w tabeli 'customers').
     --customer-external-id - parametr pozwala wymusić dopasowanie klienta z LMS
-        do klienta w bazie SGT na podstawie PESEL i NIP klienta w bazie LMS.
+        do klienta w bazie SGT na podstawie PESEL i NIP (NIP także gdy PESEL
+        nie dał unikalnego trafienia). Pełna synchronizacja nie czyści powiązań
+        z góry — usuwa tylko numery niepotwierdzone w danym przebiegu.
+    --incremental - pomija rekordy już poprawnie powiązane; poprawia niespójne.
+    Uwaga: tv_cust_number jest unikalne; przeniesienie usługi w trakcie miesiąca
+    przy tym samym cust_number wymaga wcześniejszego zafakturowania eventów
+    starego płatnika (customerid w tv_billingevent jest snapshotem z importu).
 
 BLOKOWANIE/ODBLOKOWANIE
 

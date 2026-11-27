@@ -284,10 +284,13 @@ if (!empty($res)) {
             continue;
         }
 
-        if (!isset($to_insert[$r['cust_number']])) {
-            $to_insert[$r['cust_number']] = array();
+        // Group by LMS customerid (snapshot at import) so mid-month payer changes
+        // on the same SGT cust_number produce separate invoices instead of mixing A+B.
+        $group_key = (int) $r['customerid'];
+        if (!isset($to_insert[$group_key])) {
+            $to_insert[$group_key] = array();
         }
-        $to_insert[$r['cust_number']][] = $r;
+        $to_insert[$group_key][] = $r;
     }
 }
 if (empty($to_insert)) {
@@ -340,8 +343,10 @@ $telecom_services = array();
 $DB->BeginTrans();
 
 foreach ($to_insert as $key => $i) {
-    $customerid = $i[0]['customerid'];
-    if (empty($customerid) || !$DB->GetOne("SELECT id FROM customers WHERE tv_cust_number = ?", array($i[0]['cust_number']))) {
+    $customerid = (int) $i[0]['customerid'];
+    // Bill the customerid snapshotted at import time (supports mid-month transfer).
+    // Do not reassign by current tv_cust_number owner — that would move historical charges.
+    if ($customerid <= 0 || !$DB->GetOne('SELECT id FROM customers WHERE id = ?', array($customerid))) {
         continue;
     }
 
@@ -350,6 +355,9 @@ foreach ($to_insert as $key => $i) {
         FROM customeraddressview WHERE id = ?",
         array($customerid)
     );
+    if (empty($customer)) {
+        continue;
+    }
     $telecom_service = $force_telecom_service_flag
         && ($customer['type'] == CTYPES_PRIVATE || ($check_customer_vat_payer_flag_for_telecom_service
             && !($customer['flags'] & CUSTOMER_FLAG_VAT_PAYER)));

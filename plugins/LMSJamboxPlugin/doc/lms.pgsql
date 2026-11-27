@@ -26,6 +26,7 @@ DROP VIEW contractorview;
 DROP VIEW customeraddressview;
 
 ALTER TABLE customers ADD COLUMN tv_cust_number varchar(12) DEFAULT NULL;
+CREATE UNIQUE INDEX customers_tv_cust_number_uk ON customers (tv_cust_number);
 ALTER TABLE customers ADD COLUMN tv_suspend_billing smallint DEFAULT 0 NOT NULL;
 
 CREATE VIEW customerview AS
@@ -127,4 +128,4 @@ CREATE TABLE tv_package_prices (
 	is_charged_once smallint DEFAULT 0
 );
 
-INSERT INTO dbinfo (keytype, keyvalue) VALUES ('dbversion_LMSJamboxPlugin', '2026112700');
+INSERT INTO dbinfo (keytype, keyvalue) VALUES ('dbversion_LMSJamboxPlugin', '2026112710');
