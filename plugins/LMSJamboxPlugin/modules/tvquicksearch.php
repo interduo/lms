@@ -87,8 +87,8 @@ if (isset($_GET['ajax'])) { // support for AutoSuggest
     if ($list) {
         foreach ($list as $idx => $row) {
             if ((
-                strpos(strtolower(str_replace(":", "", $row['stb_mac'])), $search)
-                || strpos(strtolower($row['stb_serial']), strtolower($search))
+                strpos(strtolower(str_replace(":", "", $row['stb_mac'])), $search) !== false
+                || strpos(strtolower($row['stb_serial']), strtolower($search)) !== false
             ) && (
                 empty($model[0]) || in_array($row['stb_model'], $model)
             )

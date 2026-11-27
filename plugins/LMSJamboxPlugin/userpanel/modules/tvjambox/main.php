@@ -61,7 +61,9 @@ if (!empty($cust_number)) {
             $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_list'] = array();
             $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_count'] = 0;
             $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_base'] = (bool)preg_match('/pkg_base/', $pkg['pkg_class']);
-            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'] = (int)str_replace(array("pkg_base", "pkg_device", "(", ")", ","), "", $pkg['pkg_class']);
+            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'] = preg_match('/pkg_base\s*\(\s*(\d+)\s*\)/', $pkg['pkg_class'], $m)
+                ? (int) $m[1]
+                : 0;
             $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_left'] = $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'];
 
             /** Wyciąga pakiety do upgradu **/
