@@ -5,13 +5,13 @@ CREATE TABLE tv_billingevent (
   be_selling_date date NOT NULL,
   be_desc text NOT NULL,
   be_vat numeric(5,2) NOT NULL,
-  be_gross numeric(5,2) NOT NULL,
+  be_gross numeric(12,2) NOT NULL,
   group_id integer NOT NULL,
   cust_number varchar(10) NOT NULL,
   package_id integer NOT NULL,
   hash varchar(32) NOT NULL,
   beid integer NOT NULL,
-  be_b2b_netto numeric(5,2) DEFAULT NULL,
+  be_b2b_netto numeric(12,2) DEFAULT NULL,
   docid integer DEFAULT NULL,
   tv_suspend_billing smallint DEFAULT 0 NOT NULL,
   PRIMARY KEY (id),
@@ -127,4 +127,4 @@ CREATE TABLE tv_package_prices (
 	is_charged_once smallint DEFAULT 0
 );
 
-INSERT INTO dbinfo (keytype, keyvalue) VALUES ('dbversion_LMSJamboxPlugin', '2019092600');
+INSERT INTO dbinfo (keytype, keyvalue) VALUES ('dbversion_LMSJamboxPlugin', '2026112700');
