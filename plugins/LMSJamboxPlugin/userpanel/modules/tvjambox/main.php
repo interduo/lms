@@ -29,27 +29,41 @@ global $LMS,$SMARTY,$SESSION,$DB, $LMSTV;
 //$cust_number = $LMSTV->ExistsInLMS($SESSION->id);
 $cust_number = $LMSTV->ExistsInLMS($SESSION->id);
 
+$cust_data = array();
+$customertvjamboxaccounts = array();
+$subnetlist = array();
+
 if (!empty($cust_number)) {
     $cust_data              = $LMSTV->GetCustomer($SESSION->id);
 
     $customertvjamboxaccounts   = $LMSTV->CustomerGetSubscriptions($SESSION->id, $cust_number);
+    if (!is_array($customertvjamboxaccounts)) {
+        $customertvjamboxaccounts = array();
+    }
 
     if (!empty($customertvjamboxaccounts)) {
         $subnetlist         = $LMSTV->SubnetList();
+        if (!is_array($subnetlist)) {
+            $subnetlist = array();
+        }
         $tvmessagelist      = $LMSTV->MessagesList($SESSION->id, $cust_number);
     }
     $accblockednum          = 0;
 
     foreach ($customertvjamboxaccounts as $key => $acc) {
-        if ($acc['acc_closed']) {
+        if (!empty($acc['acc_closed'])) {
             unset($customertvjamboxaccounts[$key]);
+            continue;
         }
-        if (!$acc['acc_active']) {
+        if (empty($acc['acc_active'])) {
             $accblockednum++;
         }
     }
     foreach ($customertvjamboxaccounts as $key => $acc) {
         $stb_list = $LMSTV->AccountGetSTB($SESSION->id, $acc['account_id']);
+        if (!is_array($stb_list)) {
+            $stb_list = array();
+        }
         foreach ($stb_list as $keys => $stb) {
             foreach ($subnetlist as $keysu => $subnet) {
                 if ($subnet['subnet_id'] == $stb['subnet_id']) {
@@ -57,18 +71,23 @@ if (!empty($cust_number)) {
                 }
             }
         }
-        foreach ($acc['subscriptions'] as $keyp => $pkg) {
+        $subscriptions = (isset($acc['subscriptions']) && is_array($acc['subscriptions']))
+            ? $acc['subscriptions']
+            : array();
+        $customertvjamboxaccounts[$key]['subscriptions'] = $subscriptions;
+        foreach ($subscriptions as $keyp => $pkg) {
             $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_list'] = array();
             $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_count'] = 0;
-            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_base'] = (bool)preg_match('/pkg_base/', $pkg['pkg_class']);
-            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'] = preg_match('/pkg_base\s*\(\s*(\d+)\s*\)/', $pkg['pkg_class'], $m)
+            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_base'] = (bool)preg_match('/pkg_base/', $pkg['pkg_class'] ?? '');
+            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'] = preg_match('/pkg_base\s*\(\s*(\d+)\s*\)/', $pkg['pkg_class'] ?? '', $m)
                 ? (int) $m[1]
                 : 0;
             $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_left'] = $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'];
 
             /** Wyciąga pakiety do upgradu **/
 //            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_for_upgrade'] = $LMSTV->GetPackagesForUpgrade($SESSION->id, $pkg['subscription_id']);
-            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_extra'] = $LMSTV->GetExtraPackagesForSubscription($SESSION->id, $pkg['subscription_id']);
+            $pkg_extra = $LMSTV->GetExtraPackagesForSubscription($SESSION->id, $pkg['subscription_id']);
+            $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_extra'] = is_array($pkg_extra) ? $pkg_extra : array();
 
 
             foreach ($stb_list as $keys => $stb) {
