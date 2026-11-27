@@ -57,6 +57,9 @@ class JamboxQuickSearchHandler
 									FROM customerview WHERE tv_cust_number = ?",
                                     array($row['cust_number'])
                                 );
+                                if (empty($customer)) {
+                                    continue;
+                                }
                                 $name = $row['stb_mac'];
                                 $name_class = '';
                                 $description = $customer['name'];
@@ -67,9 +70,8 @@ class JamboxQuickSearchHandler
                         }
                     }
                     header('Content-type: application/json');
-                    if (!empty($result)) {
-                        echo json_encode(array_values($result));
-                    }
+                    echo json_encode(array_values($result));
+                    exit;
                 } else {
                     $eglible = array();
                     $actions = array();
@@ -83,6 +85,9 @@ class JamboxQuickSearchHandler
 									FROM customerview WHERE tv_cust_number = ?",
                                     array($row['cust_number'])
                                 );
+                                if (empty($customer)) {
+                                    continue;
+                                }
                                 $actions[$row['id']] = '?m=customerinfo&id=' . $customer['id'] . '#tvaccountbox';
                                 $eglible[$row['id']] = escape_js($row['stb_mac']);
                                 $descriptions[$row['id']] = escape_js($customer['name']);

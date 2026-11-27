@@ -75,21 +75,25 @@ class JamboxNotificationHandler
             if (empty($accounts)) {
                 continue;
             }
+            $locked = 0;
+            $failed = 0;
             foreach ($accounts as $account) {
                 try {
                     if (!$debug) {
                         $LMSTV->AccountLock($customerid, $account['account_id']);
                     }
+                    $locked++;
                     if (!$quiet) {
                         printf("[block/jambox-locks] Customer: #%d, Account: #%d" . PHP_EOL, $customerid, $account['account_id']);
                     }
                 } catch (Exception $e) {
+                    $failed++;
                     echo 'CustomerID: ' . $customerid . ' AccountID: ' . $account['account_id']
                         . ' Error: ' . $e->getMessage() . PHP_EOL;
                 }
             }
 
-            if (!$debug) {
+            if (!$debug && $locked > 0 && $failed === 0) {
                 $this->toggleCustomerSuspendBilling($customerid, 1);
             }
         }
@@ -119,21 +123,25 @@ class JamboxNotificationHandler
             if (empty($accounts)) {
                 continue;
             }
+            $unlocked = 0;
+            $failed = 0;
             foreach ($accounts as $account) {
                 try {
                     if (!$debug) {
                         $LMSTV->AccountUnlock($customerid, $account['account_id']);
                     }
+                    $unlocked++;
                     if (!$quiet) {
                         printf("[unblock/jambox-locks] Customer: #%d, Account: #%d" . PHP_EOL, $customerid, $account['account_id']);
                     }
                 } catch (Exception $e) {
+                    $failed++;
                     echo 'CustomerID: ' . $customerid . ' AccountID: ' . $account['account_id']
                         . ' Error: ' . $e->getMessage() . PHP_EOL;
                 }
             }
 
-            if (!$debug) {
+            if (!$debug && $unlocked > 0 && $failed === 0) {
                 $this->toggleCustomerSuspendBilling($customerid, 0);
             }
         }

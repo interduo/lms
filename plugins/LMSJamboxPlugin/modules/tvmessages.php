@@ -39,8 +39,15 @@ $layout['pagetitle'] = trans('Lista wysłanych wiadomości');
 if (!empty($_GET['meldinger_delete_all'])) {
     try {
         $list = $LMSTV->CustomerList();
-        foreach ($list as $l) {
-            $res = $LMSTV->MeldingerDel(null, $l['cust_number']);
+        if (!empty($list)) {
+            foreach ($list as $l) {
+                $lms_customerid = $LMSTV->GetCustomerByCustNumber($l['cust_number']);
+                if ($lms_customerid) {
+                    $LMSTV->MeldingerDel(null, $lms_customerid);
+                } else {
+                    $LMSTV->MeldingerDel(null, null, $l['cust_number']);
+                }
+            }
         }
         $SESSION->redirect('?m=tvmessages');
     } catch (Exception $e) {
@@ -59,6 +66,9 @@ if (!empty($_GET['meldinger_delete'])) {
 
 $ppage = 25;
 $list = $LMSTV->MessagesList();
+if (empty($list)) {
+    $list = array();
+}
 
 $all = ceil((count($list)/$ppage));
 $page = isset($_GET['page']) ? intval($_GET['page']) : 1;
