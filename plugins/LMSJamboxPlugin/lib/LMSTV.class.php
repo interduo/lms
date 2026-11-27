@@ -241,6 +241,22 @@ class LMSTV extends LMS
     }
 
     /**
+     * Compare SGT cust_external_id with LMS customer id (numeric-aware, like PHP == for digit strings).
+     */
+    public function externalIdMatchesLmsCustomer($external_id, $customerid)
+    {
+        if ($external_id === null || $external_id === false || $external_id === '') {
+            return false;
+        }
+        $external_id = (string) $external_id;
+        $customerid = (string) $customerid;
+        if (preg_match('/^[0-9]+$/', $external_id) && preg_match('/^[0-9]+$/', $customerid)) {
+            return (int) $external_id === (int) $customerid;
+        }
+        return $external_id === $customerid;
+    }
+
+    /**
      * Bind LMS customer to SGT cust_number exclusively (clears the number from any other LMS customer).
      * Returns true when the target customer holds the number afterwards.
      */
@@ -252,18 +268,26 @@ class LMSTV extends LMS
             return false;
         }
 
+        // Verify target is eligible before clearing other holders (avoids wipe on division mismatch)
+        $check_sql = 'SELECT id FROM customers WHERE id = ?';
+        $check_args = array($customerid);
+        if ($divisionid) {
+            $check_sql .= ' AND divisionid = ?';
+            $check_args[] = (int) $divisionid;
+        }
+        if (!$this->DB->GetOne($check_sql, $check_args)) {
+            return false;
+        }
+
         $this->DB->Execute(
             'UPDATE customers SET tv_cust_number = NULL WHERE tv_cust_number = ? AND id <> ?',
             array($cust_number, $customerid)
         );
 
-        $sql = 'UPDATE customers SET tv_cust_number = ? WHERE id = ?';
-        $args = array($cust_number, $customerid);
-        if ($divisionid) {
-            $sql .= ' AND divisionid = ?';
-            $args[] = (int) $divisionid;
-        }
-        $this->DB->Execute($sql, $args);
+        $this->DB->Execute(
+            'UPDATE customers SET tv_cust_number = ? WHERE id = ?',
+            array($cust_number, $customerid)
+        );
 
         $bound = $this->DB->GetOne(
             'SELECT id FROM customers WHERE id = ? AND tv_cust_number = ?',
@@ -304,7 +328,8 @@ class LMSTV extends LMS
             }
             if (!empty($cust_list)) {
                 foreach ($cust_list as $cust) {
-                    if (isset($cust['cust_external_id']) && (string) $cust['cust_external_id'] === (string) $customerid) {
+                    if (isset($cust['cust_external_id'])
+                        && $this->externalIdMatchesLmsCustomer($cust['cust_external_id'], $customerid)) {
                         $mode = 'edit';
                         $cust_number = $cust['cust_number'];
                         break;
@@ -526,11 +551,10 @@ class LMSTV extends LMS
             try {
                 $res = $this->s->get('custList', array($cust_number));
             } catch (Exception $e) {
-                //var_dump($e);
-                //$res = $e->getMessage();
-                $res = null;
+                // Do not cache failures — otherwise export/sync keep seeing a poisoned null.
+                return null;
             }
-            if ($_SESSION['tv_cache']) {
+            if ($_SESSION['tv_cache'] && $res !== null) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$id));
             }
         }

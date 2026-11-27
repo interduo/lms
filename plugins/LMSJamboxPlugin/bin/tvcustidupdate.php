@@ -203,6 +203,7 @@ $matchByPeselOrNip = function ($r) use ($DB, $divisionid, $log) {
     $ten = preg_replace('/[^0-9]/', '', isset($r['cust_nip']) ? $r['cust_nip'] : '');
     $div_sql = $divisionid ? ' AND divisionid = ' . intval($divisionid) : '';
 
+    $pesel_ambiguous = false;
     if (!empty($ssn) && !preg_match('/^0+$/', $ssn)) {
         $log('Dopasowuję klienta w LMS na podstawie PESEL (' . $ssn . ').');
         $matches = $DB->GetCol(
@@ -215,11 +216,14 @@ $matchByPeselOrNip = function ($r) use ($DB, $divisionid, $log) {
             return $matches[0];
         }
         if (is_array($matches) && count($matches) > 1) {
-            $log('Wieloznaczne dopasowanie PESEL – pomijam PESEL.');
+            $log('Wieloznaczne dopasowanie PESEL – pomijam.');
+            // Do not fall through to NIP — ambiguous identity
+            $pesel_ambiguous = true;
         }
+        // 0 PESEL matches → try NIP below
     }
 
-    if (!empty($ten)) {
+    if (!$pesel_ambiguous && !empty($ten)) {
         $log('Dopasowuję klienta w LMS na podstawie NIP (' . $ten . ').');
         $matches = $DB->GetCol(
             'SELECT id FROM customers
