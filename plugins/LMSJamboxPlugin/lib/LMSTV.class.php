@@ -49,17 +49,23 @@ class send
                     'user_pass' => $password,
                 );
             } catch (Exception $e) {
-                ;
+                throw new Exception('Jambox API connection failed: ' . $e->getMessage(), (int) $e->getCode(), $e);
             }
         }
         return $instance;
     }
     public function setTimeout($timeout)
     {
+        if (!$this->h) {
+            throw new Exception('Jambox API client is not initialized');
+        }
         $this->h->getHttpClient()->setConfig(array('timeout' => $timeout));
     }
     public function get($name, $params = array())
     {
+        if (!$this->h) {
+            throw new Exception('Jambox API client is not initialized');
+        }
         array_unshift($params, $this->auth_data);
         try {
             return $this->h->call($name, $params);
@@ -142,15 +148,39 @@ class LMSTV extends LMS
     }
     public function GetBillingEventsDB($start_date = '', $end_date = '', $id = '', $docid = null, $orderby = 'beid', $direction = 'asc')
     {
-        $start_date = addslashes(str_replace("/", "-", $start_date));
-        $end_date = addslashes(str_replace("/", "-", $end_date));
-        $docid = (int)$docid;
-        $sql = 'SELECT * from tv_billingevent where id > 0 '.($id ? " and group_id = $id " : '')
-        .($start_date ? " and be_selling_date >= '$start_date' " : '')
-        .($end_date ? " and be_selling_date <= '$end_date' " : '')
-        .($docid ? " and docid = $docid " : '')
-        . " order by $orderby $direction";
-        return $res = $this->DB->GetAll($sql);
+        $allowed_order = array(
+            'beid', 'id', 'customerid', 'account_id', 'be_selling_date', 'be_desc',
+            'be_vat', 'be_gross', 'group_id', 'cust_number', 'package_id', 'docid',
+        );
+        if (!in_array($orderby, $allowed_order, true)) {
+            $orderby = 'beid';
+        }
+        $direction = strtolower((string) $direction) === 'desc' ? 'DESC' : 'ASC';
+
+        $where = array('id > 0');
+        $args = array();
+        if ($id !== '' && $id !== null) {
+            $where[] = 'group_id = ?';
+            $args[] = (int) $id;
+        }
+        if ($start_date) {
+            $where[] = 'be_selling_date >= ?';
+            $args[] = str_replace('/', '-', $start_date);
+        }
+        if ($end_date) {
+            $where[] = 'be_selling_date <= ?';
+            $args[] = str_replace('/', '-', $end_date);
+        }
+        if ($docid) {
+            $where[] = 'docid = ?';
+            $args[] = (int) $docid;
+        }
+
+        return $this->DB->GetAll(
+            'SELECT * FROM tv_billingevent WHERE ' . implode(' AND ', $where)
+            . ' ORDER BY ' . $orderby . ' ' . $direction,
+            $args
+        );
     }
     public function CustomerExport($customerid)
     {
@@ -171,14 +201,16 @@ class LMSTV extends LMS
             $mode = 'edit';
             $cust_number = $customeradd['tv_cust_number'];
         } else {
+            $mode = 'add';
+            $cust_number = null;
             $cust_list = $this->CustomerList();
-            foreach ($cust_list as $cust) {
-                if ($cust['cust_external_id'] == $customerid) {
-                    $mode = 'edit';
-                    $cust_number = $cust['cust_number'];
-                    break;
-                } else {
-                    $mode = 'add';
+            if (!empty($cust_list)) {
+                foreach ($cust_list as $cust) {
+                    if ($cust['cust_external_id'] == $customerid) {
+                        $mode = 'edit';
+                        $cust_number = $cust['cust_number'];
+                        break;
+                    }
                 }
             }
         }
@@ -220,7 +252,7 @@ class LMSTV extends LMS
             $cust_data['cust_phone1'] = empty($customeradd['phones']) ? '' : $customeradd['phones'][0];
             $cust_data['cust_phone2'] = count($customeradd['phones']) >= 2 ? $customeradd['phones'][1] : '';
             if ($mode == 'edit') {
-                //$this->DB->Execute('UPDATE customers SET cust_number=? WHERE id=?', array($cust_number, $customerid));
+                $this->DB->Execute('UPDATE customers SET tv_cust_number=? WHERE id=?', array($cust_number, $customerid));
                 $this->s->get('custEdit', array($cust_number, $cust_data));
             } else {
                 $cust_data['cust_vod_pin']      = rand(1000, 9999);
@@ -244,7 +276,16 @@ class LMSTV extends LMS
                     $cust_data['cust_external_id'],
                 )
             );
-        } else {
+        } elseif ($this->DB->ResourceExists('customerextids', LMSDB::RESOURCE_TYPE_TABLE)) {
+            $this->DB->Execute(
+                'UPDATE customers SET tv_cust_number = ?
+                WHERE id = (SELECT customerid FROM customerextids WHERE extid = ? LIMIT 1)',
+                array(
+                    $cust_data['cust_number'],
+                    $cust_data['cust_external_id'],
+                )
+            );
+        } elseif ($this->DB->ResourceExists('customers.extid', LMSDB::RESOURCE_TYPE_COLUMN)) {
             $this->DB->Execute(
                 'UPDATE customers SET tv_cust_number = ? WHERE extid = ?',
                 array(
@@ -423,11 +464,14 @@ class LMSTV extends LMS
         }
         return $res;
     }
-    public function MeldingerDel($ids = null, $customerid = null)
+    public function MeldingerDel($ids = null, $customerid = null, $cust_number = null)
     {
-        if ($customerid) {
-            $cust_number = (string)$this->DB->GetOne('SELECT tv_cust_number FROM customers WHERE id = ?', array((int)$customerid));
-            $res = $this->s->get('meldingerDel', array(null, $cust_number));
+        $res = null;
+        if ($customerid && ($cust_number === null || $cust_number === '')) {
+            $cust_number = $this->DB->GetOne('SELECT tv_cust_number FROM customers WHERE id = ?', array((int) $customerid));
+        }
+        if ($cust_number !== null && $cust_number !== '' && $cust_number !== false) {
+            $res = $this->s->get('meldingerDel', array(null, (string) $cust_number));
             if ($_SESSION['tv_cache']) {
                 $this->tv_cache->clean(Zend_Cache::CLEANING_MODE_MATCHING_ANY_TAG, array('customermsgs', 'customermsgs'.$customerid));
             }
