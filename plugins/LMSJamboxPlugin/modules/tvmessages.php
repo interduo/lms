@@ -78,7 +78,7 @@ foreach ($list as $key => $l) {
 orderBy($list, $order, $direction);
 
 if ($page > 0) {
-    $list = array_slice($list, ($page - 1) * $ppage, $ppage);
+    $list = array_values(array_slice($list, ($page - 1) * $ppage, $ppage));
 }
 
 $SMARTY->assign('order', $order);

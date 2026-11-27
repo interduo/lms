@@ -50,14 +50,19 @@ class send
     private function createClient($timeout)
     {
         $httpFactory = new HttpFactory();
-        $httpClient = new GuzzleHttpClient(array(
-            'timeout' => (int) $timeout,
-            'headers' => array(
-                'User-Agent' => 'LMS SGT',
-            ),
-        ));
+        $httpClient = new JamboxXmlRpcHttpClient(
+            new GuzzleHttpClient(array(
+                'timeout' => (int) $timeout,
+                'http_errors' => false,
+            )),
+            'LMS SGT'
+        );
 
-        return new XmlRpcClient($this->server, $httpClient, $httpFactory, $httpFactory);
+        $client = new XmlRpcClient($this->server, $httpClient, $httpFactory, $httpFactory);
+        // SGT API does not need system.* introspection; avoid an extra round-trip per call.
+        $client->setSkipSystemLookup(true);
+
+        return $client;
     }
 
     public function setTimeout($timeout)
@@ -75,7 +80,7 @@ class send
         try {
             return $this->h->call($name, $params);
         } catch (Exception $e) {
-            throw new Exception($e->getMessage(), $e->getCode());
+            throw new Exception($e->getMessage(), (int) $e->getCode(), $e);
         }
     }
 
@@ -153,7 +158,7 @@ class LMSTV extends LMS
 
         $where = array('id > 0');
         $args = array();
-        if ($id !== '' && $id !== null) {
+        if ($id !== '' && $id !== null && $id !== false && $id !== '0') {
             $where[] = 'group_id = ?';
             $args[] = (int) $id;
         }

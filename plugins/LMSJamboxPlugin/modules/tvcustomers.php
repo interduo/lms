@@ -58,7 +58,7 @@ if (!is_array($list)) {
     $list = array();
 }
 if ($page > 0 && $ppage > 0) {
-    $list = array_slice($list, ($page - 1) * $ppage, $ppage);
+    $list = array_values(array_slice($list, ($page - 1) * $ppage, $ppage));
 }
 
 
