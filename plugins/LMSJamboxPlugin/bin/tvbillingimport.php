@@ -205,10 +205,24 @@ if (!empty($res)) {
                 continue;
             }
 
-            if (empty($r['cust_external_id'])) {
-                $custid = 0;
-            } else {
-                $custid = intval($r['cust_external_id']);
+            // Resolve LMS customer: numeric/extid external id, then fallback by tv_cust_number
+            $custid = 0;
+            if (!empty($r['cust_external_id'])) {
+                $resolved = $LMSTV->resolveLmsCustomerIdByExternalId($r['cust_external_id'], $divisionid);
+                if ($resolved) {
+                    $custid = $resolved;
+                }
+            }
+            if (!$custid && !empty($r['cust_number'])) {
+                $by_number = $DB->GetOne(
+                    'SELECT id FROM customers WHERE tv_cust_number = ?'
+                    . ($divisionid ? ' AND divisionid = ' . intval($divisionid) : '')
+                    . ' ORDER BY id ASC LIMIT 1',
+                    array($r['cust_number'])
+                );
+                if ($by_number) {
+                    $custid = (int) $by_number;
+                }
             }
 
             if ($custid && $divisionid && $LMSTV->GetCustomerDivision($custid) != $divisionid) {
