@@ -23,19 +23,28 @@
 
 $this->BeginTrans();
 
-// Keep lowest local id on duplicate SGT beid values before unique index
+// Prefer keeping an already invoiced row (docid set), otherwise the lowest local id
 $dupes = $this->GetAll(
-    "SELECT beid, MIN(id) AS keep_id
+    "SELECT beid
     FROM tv_billingevent
     GROUP BY beid
     HAVING COUNT(*) > 1"
 );
 if (!empty($dupes)) {
     foreach ($dupes as $dupe) {
-        $this->Execute(
-            "DELETE FROM tv_billingevent WHERE beid = ? AND id <> ?",
-            array($dupe['beid'], $dupe['keep_id'])
+        $keep_id = $this->GetOne(
+            "SELECT id FROM tv_billingevent
+            WHERE beid = ?
+            ORDER BY CASE WHEN docid IS NOT NULL AND docid <> 0 THEN 0 ELSE 1 END, id ASC
+            LIMIT 1",
+            array($dupe['beid'])
         );
+        if ($keep_id) {
+            $this->Execute(
+                "DELETE FROM tv_billingevent WHERE beid = ? AND id <> ?",
+                array($dupe['beid'], $keep_id)
+            );
+        }
     }
 }
 

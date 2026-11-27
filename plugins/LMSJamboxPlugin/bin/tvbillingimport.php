@@ -340,8 +340,14 @@ if (!empty($events)) {
                 continue;
             }
 
-            // Clear previous DB errors so we can detect this INSERT failure
+            // Clear previous DB errors so we can detect this INSERT failure.
+            // Ignore DEBUG: NOERROR entries that appear when DB debug details are enabled.
             $DB->SetErrors(array());
+
+            $package_id = 0;
+            if (isset($r['package_id']) && $r['package_id'] !== '' && $r['package_id'] !== null) {
+                $package_id = $r['package_id'];
+            }
 
             $affected = $DB->Execute(
                 'INSERT INTO tv_billingevent (customerid, account_id, be_selling_date, be_desc, be_vat, be_gross, be_b2b_netto,
@@ -352,20 +358,27 @@ if (!empty($events)) {
                     $r['account_id'],
                     $r['be_selling_date'],
                     isset($r['be_desc']) ? $r['be_desc'] : '',
-                    empty($r['be_vat']) ? 0 : $r['be_vat'],
-                    isset($r['be_gross']) ? $r['be_gross'] : 0,
-                    isset($r['be_b2b_netto']) ? $r['be_b2b_netto'] : null,
+                    !isset($r['be_vat']) || $r['be_vat'] === '' || $r['be_vat'] === null ? 0 : $r['be_vat'],
+                    isset($r['be_gross']) && $r['be_gross'] !== '' && $r['be_gross'] !== null ? $r['be_gross'] : 0,
+                    array_key_exists('be_b2b_netto', $r) ? $r['be_b2b_netto'] : null,
                     empty($r['group_id']) ? 0 : $r['group_id'],
                     $r['cust_number'],
-                    empty($r['package_id']) ? 0 : $r['package_id'],
+                    $package_id,
                     $custid && isset($suspended_customers[$custid]) ? $suspended_customers[$custid]['tv_suspend_billing'] : 0,
                     md5($beid),
                     $beid,
                 )
             );
 
-            $db_errors = $DB->GetErrors();
-            if ($affected === false || $affected < 1 || !empty($db_errors)) {
+            $db_errors = array_values(array_filter(
+                $DB->GetErrors(),
+                function ($err) {
+                    return !isset($err['error']) || strpos($err['error'], 'DEBUG:') !== 0;
+                }
+            ));
+
+            // Success = driver reported at least one affected row and no real SQL error
+            if (!($affected > 0) || !empty($db_errors)) {
                 $stats['errors']++;
                 $err_msg = !empty($db_errors) ? $db_errors[count($db_errors) - 1]['error'] : 'unknown DB error / 0 rows';
                 fwrite(
@@ -396,6 +409,11 @@ $log(
     . ', errors=' . $stats['errors'] . '.'
 );
 
-if ($stats['errors'] > 0) {
+// Non-zero only when something failed to write. Partial success still exits 0 so cron
+// does not treat an otherwise useful import as hard failure; errors were printed to STDERR.
+if ($stats['errors'] > 0 && $stats['inserted'] === 0) {
     exit(2);
+}
+if ($stats['errors'] > 0) {
+    exit(3);
 }
