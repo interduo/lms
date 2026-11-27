@@ -54,21 +54,11 @@ if ($page == 0) {
 
 orderBy($list, $order, $direction);
 
-//require_once "Zend/Debug.php";
-require_once "Zend/Paginator.php";
-
-//echo get_include_path();
-//exit;
-//Zend_Debug::dump("test");
-//exit;
-
-//Zend_Debug::dump("test");
-
-try {
-    $list = Zend_Paginator::factory($list);
-    $list->setItemCountPerPage($ppage);
-    $list->setCurrentPageNumber($page);
-} catch (Exception $e) {
+if (!is_array($list)) {
+    $list = array();
+}
+if ($page > 0 && $ppage > 0) {
+    $list = array_slice($list, ($page - 1) * $ppage, $ppage);
 }
 
 

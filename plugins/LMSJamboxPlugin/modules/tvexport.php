@@ -49,9 +49,9 @@ if ($page == 0) {
 
 orderBy($list, $order, $direction);
 
-$list = Zend_Paginator::factory($list);
-$list->setItemCountPerPage($ppage);
-$list->setCurrentPageNumber($page);
+if ($page > 0 && $ppage > 0) {
+    $list = array_slice($list, ($page - 1) * $ppage, $ppage);
+}
 
 $SMARTY->assign('order', $order);
 $SMARTY->assign('direction', $direction);
