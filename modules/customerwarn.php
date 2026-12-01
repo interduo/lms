@@ -41,7 +41,7 @@ $SMARTY->assign('xajax', $LMS->RunXajax());
 
 $setwarnings = $_POST['setwarnings'] ?? array();
 
-if (isset($setwarnings['mcustomerid'])) {
+if (isset($setwarnings['mcustomerid']) && is_array($setwarnings['mcustomerid'])) {
     $warnon = $setwarnings['warnon'] ?? false;
     $warnoff = $setwarnings['warnoff'] ?? false;
     $message = $setwarnings['message'] ?? null;
@@ -66,7 +66,15 @@ if (isset($setwarnings['mcustomerid'])) {
         }
     }
 
-    $cids = array_filter($setwarnings['mcustomerid'], 'is_natural');
+    // Keep positive integer IDs before checking customer visibility.
+    $cids = array_filter($setwarnings['mcustomerid'], function ($id) {
+        return (is_int($id) || is_string($id))
+            && is_natural((string) $id)
+            && (string) (int) $id === (string) $id;
+    });
+    if (!empty($cids)) {
+        $cids = $DB->GetCol('SELECT id FROM customerview WHERE id IN ?', array($cids)) ?: array();
+    }
     if (!empty($cids)) {
         $LMS->NodeSetWarnU($cids, $warnon ? 1 : 0);
         if (isset($message)) {
