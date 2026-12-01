@@ -69,36 +69,21 @@ $script_help = <<<EOF
                                 take only VoIP billing record settlements into account;
 EOF;
 
-// getopt can omit missing values and script-options keeps only the first repeated value.
-$scope = array();
-foreach (array_slice($argv ?? array(), 1, null, true) as $index => $argument) {
-    $parts = explode('=', $argument, 2);
-    $option = $parts[0];
-    if ($option !== '--customerid' && $option !== '--division') {
-        continue;
-    }
-    $value = $parts[1] ?? ($argv[$index + 1] ?? '');
-    if (isset($scope[$option]) || trim($value) === '' || $value[0] === '-' || strpos($value, '=') !== false) {
-        fwrite(STDERR, "$option requires exactly one non-empty value." . PHP_EOL);
-        exit(1);
-    }
-    $scope[$option] = $value;
-}
+$script_single_value_options = array('customerid', 'division');
+require_once('script-options.php');
 
 $customerid = null;
-if (isset($scope['--customerid'])) {
+if (isset($options['customerid'])) {
     $customerid = array();
-    foreach (explode(',', $scope['--customerid']) as $id) {
+    foreach (explode(',', $options['customerid']) as $id) {
         $number = (int) $id;
-        if (!preg_match('/^[0-9]+$/D', $id) || $number < 1 || (string) $number !== ltrim($id, '0')) {
+        if (!ctype_digit($id) || $number < 1 || (string) $number !== ltrim($id, '0')) {
             fwrite(STDERR, "--customerid requires positive integer IDs separated by commas." . PHP_EOL);
             exit(1);
         }
         $customerid[] = $number;
     }
 }
-
-require_once('script-options.php');
 
 $SYSLOG = SYSLOG::getInstance();
 
@@ -111,8 +96,8 @@ $plugin_manager = LMSPluginManager::getInstance();
 $LMS->setPluginManager($plugin_manager);
 
 $divisionid = null;
-if (isset($scope['--division'])) {
-    $divisionid = $LMS->getDivisionIdByShortName($options['division'] ?? $scope['--division']);
+if (isset($options['division'])) {
+    $divisionid = $LMS->getDivisionIdByShortName($options['division']);
     if (empty($divisionid)) {
         fwrite(STDERR, "Unknown --division short name." . PHP_EOL);
         exit(1);
