@@ -539,7 +539,7 @@ class LMSTV extends LMS
             try {
                 $res = $this->s->get('packageGetAvail', array($account_id));
             } catch (Exception $e) {
-                $res = array();
+                return [];
             }
             if (!is_array($res)) {
                 $res = array();
@@ -586,7 +586,7 @@ class LMSTV extends LMS
             try {
                 $res = $this->s->get('stbGetRegistered', array($show_mode));
             } catch (Exception $e) {
-                $res = array();
+                return [];
             }
             if (!is_array($res)) {
                 $res = array();
@@ -661,7 +661,7 @@ class LMSTV extends LMS
             try {
                 $res = $this->s->get('meldingerList', array($cust_number));
             } catch (Exception $e) {
-                $res = array();
+                return [];
             }
             if (!is_array($res)) {
                 $res = array();
@@ -818,7 +818,7 @@ class LMSTV extends LMS
             try {
                 $res = $this->s->get('custGetSubscriptions', array($cust_number));
             } catch (Exception $e) {
-                $res = array();
+                return [];
             }
             if (!is_array($res)) {
                 $res = array();
@@ -841,7 +841,7 @@ class LMSTV extends LMS
             try {
                 $res = $this->s->get('accountGetSTB', array((string)$account_id));
             } catch (Exception $e) {
-                $res = array();
+                return [];
             }
             if (!is_array($res)) {
                 $res = array();
@@ -860,7 +860,7 @@ class LMSTV extends LMS
             try {
                 $res = $this->s->get('getPackagesForUpgrade', array((string)$subscription_id));
             } catch (Exception $e) {
-                $res = array();
+                return [];
             }
             if (!is_array($res)) {
                 $res = array();
@@ -879,7 +879,7 @@ class LMSTV extends LMS
             try {
                 $res = $this->s->get('getExtraPackagesForSubscription', array((string)$subscription_id));
             } catch (Exception $e) {
-                $res = array();
+                return [];
             }
             if (!is_array($res)) {
                 $res = array();
@@ -898,7 +898,7 @@ class LMSTV extends LMS
             try {
                 $res = $this->s->get('subnetList');
             } catch (Exception $e) {
-                $res = array();
+                return [];
             }
             if (!is_array($res)) {
                 $res = array();
