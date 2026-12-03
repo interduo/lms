@@ -187,7 +187,7 @@
         "n1ebieski/ksef-php-client": "^1.0",
         "guzzlehttp/guzzle": "^7",
         "firebase/php-jwt": "^7.0",
-        "laminas/laminas-xmlrpc": "^3.2"
+        "laminas/laminas-xmlrpc": "^3.1"
     },
     "suggest": {
         "ext-imap": "bin/lms-cashimport-mail.php, bin/lms-dsn-handler.php, bin/lms-rtparser.php",
