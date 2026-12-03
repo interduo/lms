@@ -11,6 +11,11 @@
 
 $errormsg= null;
 
+$jamboxFullAccess = ConfigHelper::checkPrivilege('jambox_full_access');
+if (!$jamboxFullAccess && !ConfigHelper::checkPrivilege('jambox_read_only')) {
+    return;
+}
+
 if (isset($_GET['oper'])) {
     $cust_number = $LMSTV->ExistsInLMS($customerid);
 
@@ -166,6 +171,9 @@ if (isset($_GET['oper'])) {
 
         case 'subnetchange':
             header('Content-Type: application/json');
+            if (!$jamboxFullAccess) {
+                die(json_encode(['error' => trans('Brak uprawnień')]));
+            }
 
             $subnetid = intval($_POST['subnetid']);
             if (empty($subnetid)) {
@@ -193,6 +201,11 @@ if (isset($_GET['oper'])) {
 
             break;
     }
+}
+
+if (!$jamboxFullAccess) {
+    $SMARTY->assignByRef('errormsg', $errormsg);
+    return;
 }
 
 try {
