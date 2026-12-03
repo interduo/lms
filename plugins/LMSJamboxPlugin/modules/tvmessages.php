@@ -38,7 +38,7 @@ if ($direction == '') {
 
 $layout['pagetitle'] = trans('Lista wysłanych wiadomości');
 
-if (!empty($_GET['meldinger_delete_all'])) {
+if (!empty($_GET['meldinger_delete_all']) && LMSJamboxPlugin::writeAllowed()) {
     try {
         $list = $LMSTV->CustomerList();
         if (!empty($list)) {
@@ -57,7 +57,7 @@ if (!empty($_GET['meldinger_delete_all'])) {
     }
 }
 
-if (!empty($_GET['meldinger_delete'])) {
+if (!empty($_GET['meldinger_delete']) && LMSJamboxPlugin::writeAllowed()) {
     try {
         $res = (int)$LMSTV->MeldingerDel(array($_GET['meldinger_delete']));
         $SESSION->redirect('?m=tvmessages');

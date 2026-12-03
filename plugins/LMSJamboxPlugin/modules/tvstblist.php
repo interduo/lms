@@ -32,7 +32,7 @@ function orderBy(&$data, $field, $dir)
 $direction = !empty($_GET['direction']) ? $_GET['direction'] : 'asc';
 $order =  !empty($_GET['order']) ? $_GET['order'] : 'stb_model';
 
-if (isset($_GET['rem'])) {
+if (isset($_GET['rem']) && LMSJamboxPlugin::writeAllowed()) {
     try {
         $res = (int)$LMSTV->StbRemove($_GET['rem']);
         $SESSION->redirect('?m=tvstblist');
@@ -41,7 +41,7 @@ if (isset($_GET['rem'])) {
     }
 }
 
-if (isset($_POST['stb_model']) && isset($_POST['stb_mac']) && isset($_POST['stb_serial'])) {
+if (isset($_POST['stb_model']) && isset($_POST['stb_mac']) && isset($_POST['stb_serial']) && LMSJamboxPlugin::writeAllowed()) {
     try {
         $res = (int)$LMSTV->StbRegister($_POST['stb_mac'], $_POST['stb_serial'], $_POST['stb_model']);
         //print_r("ok"); exit;

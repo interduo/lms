@@ -174,9 +174,10 @@ setlocale(LC_NUMERIC, 'C');
 if (isset($options['division'])) {
     if ($DB->ResourceExists('uiconfig.divisionid', LMSDB::RESOURCE_TYPE_COLUMN)) {
         $divisionid = $LMS->getDivisionIdByShortName($options['division']);
-        if (!empty($divisionid)) {
-            ConfigHelper::setFilter($divisionid);
+        if (empty($divisionid)) {
+            die('Unknown division: ' . $options['division'] . PHP_EOL);
         }
+        ConfigHelper::setFilter($divisionid);
     } else {
         die('--division parameter is not supported in your LMS+ version' . PHP_EOL);
     }
@@ -285,8 +286,7 @@ if (!empty($res)) {
             // Config is an intentional regex; invalid pattern must not abort invoicing.
             $filter_ok = @preg_match('/^' . $billing_event_filter . '$/i', (string) $r['be_desc']);
             if ($filter_ok === false) {
-                fwrite(STDERR, 'Invalid jambox.billing_event_filter regex — ignoring filter.' . PHP_EOL);
-                $billing_event_filter = null;
+                die('Invalid jambox.billing_event_filter regex' . PHP_EOL);
             } elseif (!$filter_ok) {
                 continue;
             }

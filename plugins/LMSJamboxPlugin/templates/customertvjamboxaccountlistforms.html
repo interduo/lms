@@ -1,6 +1,7 @@
 {if $cust_data.cust_number}
 <div id="tv-edit-pin" style="display: none;">
 	<form action="" name="formeditpin" method="post">
+		<input type="hidden" name="csrf_token" value="{LMSJamboxPlugin::csrfToken()}">
 		<table cellpadding="0" cellspacing="0" WIDTH="100%">
 			<tr class="dark">
 				<td width="80%"></td>
@@ -21,6 +22,7 @@
 
 <div id="tv-add-account" style="display: none;">
 <form action="" name="formaddaccount" id="formaddaccount" method="post">
+	<input type="hidden" name="csrf_token" value="{LMSJamboxPlugin::csrfToken()}">
 	<table cellpadding="0" cellspacing="0" WIDTH="100%">
 		<tr class="dark">
 			<td width="1%">Ulica:</td>

@@ -9,5 +9,5 @@
 </TR>
 {/block}
 {block name="customerinfobox-buttons" prepend}
-<A HREF="?m=customerinfo&id={$customerinfo.id}&tvexport=1">Eksport do SMS {icon name="tv"}</A>
+<A HREF="?m=customerinfo&id={$customerinfo.id}&tvexport=1&csrf_token={LMSJamboxPlugin::csrfToken()}">Eksport do SMS {icon name="tv"}</A>
 {/block}

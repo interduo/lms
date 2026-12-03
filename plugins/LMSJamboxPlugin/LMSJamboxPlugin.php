@@ -40,6 +40,26 @@ class LMSJamboxPlugin extends LMSPlugin
     const PLUGIN_DOC_URL = 'https://github.com/chilek/lms-plus/tree/jambox/plugins/LMSJamboxPlugin/doc';
     const PLUGIN_REPO_URL = 'https://git.lms-plus.org/jambox';
 
+    public static function csrfToken()
+    {
+        global $SESSION;
+
+        return !empty($SESSION->SID) ? hash_hmac('sha256', 'jambox-csrf', $SESSION->SID) : '';
+    }
+
+    public static function validateCsrfToken()
+    {
+        $token = self::csrfToken();
+        $givenToken = $_POST['csrf_token'] ?? $_GET['csrf_token'] ?? null;
+
+        return $token !== '' && is_string($givenToken) && hash_equals($token, $givenToken);
+    }
+
+    public static function writeAllowed()
+    {
+        return ConfigHelper::checkPrivilege('jambox_full_access') && self::validateCsrfToken();
+    }
+
     public function registerHandlers()
     {
         $this->handlers = array(

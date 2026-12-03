@@ -28,6 +28,7 @@
 		<div style="float:left">
 		<span class="bold">Dodaj nowy:</span>
 		<form name="addstb" method="post" action="?m=tvstblist">
+			<input type="hidden" name="csrf_token" value="{LMSJamboxPlugin::csrfToken()}">
 			MAC: <input type="text" name="stb_mac" id="stb_mac" value=""> serial: <input type="text" name="stb_serial" id="stb_serial" value=""> model: 
 			<select name="stb_model"> 
 			<option value="VIP1910-9" {if $show_mode eq "stock"}selected{/if}>VIP1910-9</option>
@@ -93,7 +94,7 @@
 		</TD>
 		<TD class="fright valign-top text-right">
 			{if $item.stb_usage eq 'stock'}
-			<a href="?m=tvstblist&show_mode={$show_mode}&rem={$item.stb_mac}">Usuń z bazy {icon name="delete"}</a>
+			<a href="?m=tvstblist&show_mode={$show_mode}&rem={$item.stb_mac}&csrf_token={LMSJamboxPlugin::csrfToken()}">Usuń z bazy {icon name="delete"}</a>
 			{/if}
 			<a href="{$smsurl}stock/tracestb/stb/{$item.stb_serial}">Testuj STB {icon name="hardware"}</a>
 		</TD>

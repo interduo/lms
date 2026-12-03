@@ -161,9 +161,10 @@ $LMS = new LMS($DB, $AUTH, $SYSLOG);
 if (isset($options['division'])) {
     if ($DB->ResourceExists('uiconfig.divisionid', LMSDB::RESOURCE_TYPE_COLUMN)) {
         $divisionid = $LMS->getDivisionIdByShortName($options['division']);
-        if (!empty($divisionid)) {
-            ConfigHelper::setFilter($divisionid);
+        if (empty($divisionid)) {
+            die('Unknown division: ' . $options['division'] . PHP_EOL);
         }
+        ConfigHelper::setFilter($divisionid);
     } else {
         die('--division parameter is not supported in your LMS+ version' . PHP_EOL);
     }

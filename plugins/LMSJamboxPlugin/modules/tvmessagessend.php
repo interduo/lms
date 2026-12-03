@@ -14,7 +14,7 @@ $layout['pagetitle'] = trans('Wyślij wiadomość');
 
 $res = null;
 
-if (!empty($_POST['m']) && !empty($_POST['msg_body']) && !empty($_POST['msg_body_extended']) && !empty($_POST['msg_teaser_valid_from'])) {
+if (LMSJamboxPlugin::writeAllowed() && !empty($_POST['m']) && !empty($_POST['msg_body']) && !empty($_POST['msg_body_extended']) && !empty($_POST['msg_teaser_valid_from'])) {
     try {
         $res = $LMSTV->MeldingerSend(
             $_POST['customerid'],

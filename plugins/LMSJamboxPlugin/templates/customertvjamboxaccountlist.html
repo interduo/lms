@@ -26,18 +26,18 @@
 											Edytuj
 										</a>
 										{if $acc.subscriptions|size == 0}
-											<a href="?m=customerinfo&id={$customerinfo.id}&account_del={$acc.account_id}" class="hand" onclick="return confirmLink(this, 'Czy na pewno chcesz usunąć konto?')">
+											<a href="?m=customerinfo&id={$customerinfo.id}&account_del={$acc.account_id}&csrf_token={LMSJamboxPlugin::csrfToken()}" class="hand" onclick="return confirmLink(this, 'Czy na pewno chcesz usunąć konto?')">
 												{icon name="delete"}
 												Usuń
 											</a>
 										{else}
 											{if $acc.acc_active eq 0}
-												<a href="?m=customerinfo&id={$customerinfo.id}&account_unlock={$acc.account_id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wznowić usługi na tym koncie?')">
+												<a href="?m=customerinfo&id={$customerinfo.id}&account_unlock={$acc.account_id}&csrf_token={LMSJamboxPlugin::csrfToken()}" onclick="return confirmLink(this, 'Czy na pewno chcesz wznowić usługi na tym koncie?')">
 													{icon name="unlock"}
 													Wznów usługi
 												</a>
 											{else}
-												<a href="?m=customerinfo&id={$customerinfo.id}&account_lock={$acc.account_id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wstrzymać świadczenie usług na tym koncie? \nKlient będzie bilingowany mimo blokady.')">
+												<a href="?m=customerinfo&id={$customerinfo.id}&account_lock={$acc.account_id}&csrf_token={LMSJamboxPlugin::csrfToken()}" onclick="return confirmLink(this, 'Czy na pewno chcesz wstrzymać świadczenie usług na tym koncie? \nKlient będzie bilingowany mimo blokady.')">
 													{icon name="warning"}
 													Wstrzymaj usługi
 												</a>
@@ -54,6 +54,7 @@
 							</table>
 
 							<form name="formeditaccount{$acc.account_id}" id="formeditaccount{$acc.account_id}" method="post">
+								<input type="hidden" name="csrf_token" value="{LMSJamboxPlugin::csrfToken()}">
 							</form>
 							<div id="tv-edit-account{$acc.account_id}" style="display: none;">
 									<table cellpadding="0" cellspacing="0" style="width: 100%;">
@@ -115,6 +116,7 @@
 							</div>
 
 							<form name="formaddpackages{$acc.account_id}" id="formaddpackages{$acc.account_id}" method="post">
+								<input type="hidden" name="csrf_token" value="{LMSJamboxPlugin::csrfToken()}">
 							</form>
 							<div id="tv-add-packages{$acc.account_id}" style="display: none;">
 								{if empty($acc.can_add_package_list)}
@@ -286,6 +288,7 @@
 													</a>
 													<div id="tv-terminate-{$item.cust_order_id}" style="display: none;">
 														<form method="post" id="tvterminate{$item.cust_order_id}" name="tvterminate{$item.cust_order_id}">
+															<input type="hidden" name="csrf_token" value="{LMSJamboxPlugin::csrfToken()}">
 														</form>
 														Data:
 														<input type="text" class="calendar"
@@ -350,7 +353,7 @@
 												{/if}
 
 												{if $item.order_status_id eq 2}
-													<a href="?m=customerinfo&id={$customerinfo.id}&account_id={$acc.account_id}&activate={$item.subscription_id}" onclick="return confirmLink(this, 'Czy na pewno chcesz aktywować usługę? \nTa operacja ma skutek finansowy, klient będzie bilingowany od dnia po dacie aktywacji.')">
+													<a href="?m=customerinfo&id={$customerinfo.id}&account_id={$acc.account_id}&activate={$item.subscription_id}&csrf_token={LMSJamboxPlugin::csrfToken()}" onclick="return confirmLink(this, 'Czy na pewno chcesz aktywować usługę? \nTa operacja ma skutek finansowy, klient będzie bilingowany od dnia po dacie aktywacji.')">
 														{icon name="confirm"}
 														Aktywuj
 													</a>
@@ -369,6 +372,7 @@
 
 									<!--  Upgrade pakietu -->
 									<form name="formupgradepackage{$item.subscription_id}" id="formupgradepackage{$item.subscription_id}" method="post">
+										<input type="hidden" name="csrf_token" value="{LMSJamboxPlugin::csrfToken()}">
 									</form>
 									<tr{if !$active_subscription} class="tv-inactive-subscription" style="display: none;"{/if}>
 										<td colspan=11 align=left>
@@ -426,6 +430,7 @@
 
 									{if $item.pkg_extra}
 										<form name="formaddextrapackage{$item.subscription_id}" id="formaddextrapackage{$item.subscription_id}" method="post">
+											<input type="hidden" name="csrf_token" value="{LMSJamboxPlugin::csrfToken()}">
 										</form>
 										<!-- Pakiety prezenty -->
 										<tr{if !$active_subscription} class="tv-inactive-subscription" style="display: none;"{/if}>
@@ -473,6 +478,7 @@
 									<!--  -->
 									{if $item.stb_left > 0}
 										<form name="formaddstb{$item.cust_order_id}" id="formaddstb{$item.cust_order_id}" method="post">
+											<input type="hidden" name="csrf_token" value="{LMSJamboxPlugin::csrfToken()}">
 										</form>
 										<tr{if !$active_subscription} class="tv-inactive-subscription" style="display: none;"{/if}>
 											<td colspan="11" class="text-right">
@@ -567,7 +573,7 @@
 																</span>
 															</td>
 															<td class="text-right">
-																<a href="?m=customerinfo&id={$customerinfo.id}&unlink={$stb.stb_mac}&account_id={$acc.account_id}"
+																<a href="?m=customerinfo&id={$customerinfo.id}&unlink={$stb.stb_mac}&account_id={$acc.account_id}&csrf_token={LMSJamboxPlugin::csrfToken()}"
 																	onclick="return confirmLink(this, 'Czy na pewno chcesz zwrócić STB na magazyn?')">
 																	{icon name="nodeoff"}
 																	Zwróć STB
@@ -663,6 +669,7 @@
 					method: 'POST',
 					data: {
 						mac: $(this).attr('data-mac'),
+						csrf_token: '{LMSJamboxPlugin::csrfToken()}',
 						subnetid: stbSubnetSelectionContainer.find('.stb-subnet-selection').val()
 					},
 					dataType: 'json',
