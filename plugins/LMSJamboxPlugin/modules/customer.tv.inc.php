@@ -171,7 +171,7 @@ if (isset($_GET['oper'])) {
 
         case 'subnetchange':
             header('Content-Type: application/json');
-            if (!$jamboxFullAccess) {
+            if (!$jamboxFullAccess || !LMSJamboxPlugin::validateCsrfToken()) {
                 die(json_encode(['error' => trans('Brak uprawnień')]));
             }
 
@@ -204,6 +204,19 @@ if (isset($_GET['oper'])) {
 }
 
 if (!$jamboxFullAccess) {
+    $SMARTY->assignByRef('errormsg', $errormsg);
+    return;
+}
+
+if (!LMSJamboxPlugin::validateCsrfToken()) {
+    $writeParams = [
+        'account_del', 'account_lock', 'account_unlock', 'activate', 'unlink', 'meldinger_delete_all',
+        'meldinger_delete', 'tvexport', 'linkstb', 'pkglist', 'cust_master_pin', 'edit_account', 'add_account',
+        'formupgradepackage', 'formaddextrapackage', 'subscription_terminate',
+    ];
+    if (array_intersect_key($_GET + $_POST, array_flip($writeParams))) {
+        $errormsg = 'Nieprawidłowy token CSRF.';
+    }
     $SMARTY->assignByRef('errormsg', $errormsg);
     return;
 }

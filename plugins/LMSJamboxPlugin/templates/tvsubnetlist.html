@@ -41,6 +41,7 @@
 		<TD class="valign-top text-right"><a href="#tv-edit-account" class="hand" onclick="showOrHide('split-subnet{$item.subnet_id}');">Podziel {icon name="device"}</a>
 		<div id="split-subnet{$item.subnet_id}" style="display: none">
 			<form action="?m=tvsubnetlist" method="post" id="formsplitsubnet{$item.subnet_id}" name="formsplitsubnet{$item.subnet_id}">
+				<input type="hidden" name="csrf_token" value="{LMSJamboxPlugin::csrfToken()}">
 				Nazwa1: <input type="text" id="subnet_name1" name="subnet_name1" value="{$item.subnet_name}.1" size="">
 				Nazwa2: <input type="text" id="subnet_name2" name="subnet_name2" value="{$item.subnet_name}.2" size="">
 				<input type="hidden" value="tvsubnetlist" name="m" id="m">

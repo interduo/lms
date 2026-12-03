@@ -14,7 +14,7 @@
 	{else}
 		{$label = "Update in SMS"}
 	{/if}
-	{button icon="tv" label=$label id="sgt-sms-export-customer" data_href="?m=customerinfo&id={$customerinfo.id}&tvexport=1"}
+	{button icon="tv" label=$label id="sgt-sms-export-customer" data_href="?m=customerinfo&id={$customerinfo.id}&tvexport=1&csrf_token={LMSJamboxPlugin::csrfToken()}"}
 	<script>
 
 		$(function() {

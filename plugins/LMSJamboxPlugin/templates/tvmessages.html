@@ -15,7 +15,7 @@
 	{/section}
 </div>
 
-<a href="?m=tvmessages&meldinger_delete_all=1" onclick="return confirmLink(this, 'Czy na pewno chcesz wykasować wszystkie wiadomości?')">Usuń wszystkie {icon name="delete"}</A>
+<a href="?m=tvmessages&meldinger_delete_all=1&csrf_token={LMSJamboxPlugin::csrfToken()}" onclick="return confirmLink(this, 'Czy na pewno chcesz wykasować wszystkie wiadomości?')">Usuń wszystkie {icon name="delete"}</A>
 
 <TABLE class="lmsbox">
 	<THEAD>
@@ -54,7 +54,7 @@
 		<TD class="valign-top">{$item.msg_teaser_valid_from}</TD>
 		<TD class="valign-top">{$item.msg_teaser_valid_to}</TD>
 		<TD class="valign-top">{$item.msg_status}</TD>
-		<TD><a href="?m=tvmessages&id={$customerinfo.id}&meldinger_delete={$item.id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wykasować wiadomość?')">Usuń {icon name="delete"}</a></TD>
+		<TD><a href="?m=tvmessages&id={$customerinfo.id}&meldinger_delete={$item.id}&csrf_token={LMSJamboxPlugin::csrfToken()}" onclick="return confirmLink(this, 'Czy na pewno chcesz wykasować wiadomość?')">Usuń {icon name="delete"}</a></TD>
 	</TR>
 	{/foreach}
 	</TBODY>

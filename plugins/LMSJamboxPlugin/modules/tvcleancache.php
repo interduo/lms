@@ -12,7 +12,11 @@
 
 $layout['pagetitle'] = '';
 
-$LMSTV->cleanCache();
+$cacheCleaned = LMSJamboxPlugin::writeAllowed();
+if ($cacheCleaned) {
+    $LMSTV->cleanCache();
+}
+$SMARTY->assign('cacheCleaned', $cacheCleaned);
 //$SESSION->redirect($_SERVER['HTTP_REFERER']);
 
 $SMARTY->display('tvcleancache.html');

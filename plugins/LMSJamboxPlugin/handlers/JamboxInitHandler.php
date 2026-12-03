@@ -134,7 +134,7 @@ class JamboxInitHandler
                     ),
                     array(
                         'name' => trans('Odśwież dane'),
-                        'link' => '?m=tvcleancache',
+                        'link' => '?m=tvcleancache&csrf_token=' . LMSJamboxPlugin::csrfToken(),
                         'tip' => trans('Odśwież dane'),
                         'prio' => 71,
                     ),

@@ -34,7 +34,7 @@ function orderBy(&$data, $field, $dir)
 $direction = empty($_GET['direction']) ? 'asc' : $_GET['direction'];
 $order = empty($_GET['order']) ? 'subnet_name' : $_GET['order'];
 
-if (isset($_POST['subnet_id']) && isset($_POST['subnet_name1']) && isset($_POST['subnet_name2']) && ConfigHelper::checkPrivilege('jambox_full_access')) {
+if (isset($_POST['subnet_id']) && isset($_POST['subnet_name1']) && isset($_POST['subnet_name2']) && LMSJamboxPlugin::writeAllowed()) {
     try {
         $LMSTV->SubnetSplit($_POST['subnet_id'], $_POST['subnet_name1'], $_POST['subnet_name2']);
         $SESSION->redirect('?m=tvsubnetlist');

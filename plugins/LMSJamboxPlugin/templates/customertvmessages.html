@@ -12,7 +12,7 @@
 			</td>
 			<td class="text-right nobr">
 				<a href="?m=tvmessagessend&customerid={$customerinfo.id}">{trans("New Message")} &raquo;</a>
-				<a href="?m=customerinfo&id={$customerinfo.id}&meldinger_delete_all={$customerinfo.id}" onclick="return confirmLink(this, 'Czy na pewno chcesz wykasować wszystkie wiadomości temu klientowi?')">Usuń wszystkie {icon name="delete"}</A>
+				<a href="?m=customerinfo&id={$customerinfo.id}&meldinger_delete_all={$customerinfo.id}&csrf_token={LMSJamboxPlugin::csrfToken()}" onclick="return confirmLink(this, 'Czy na pewno chcesz wykasować wszystkie wiadomości temu klientowi?')">Usuń wszystkie {icon name="delete"}</A>
 			</td>
 		</tr>
 	</thead>
