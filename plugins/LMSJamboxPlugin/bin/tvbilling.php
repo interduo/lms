@@ -250,7 +250,8 @@ foreach ($groups as $group) {
     if (!empty($groupsql)) {
         $groupsql .= " OR ";
     }
-    $groupsql .= "UPPER(g.name) = UPPER('".$group."')";
+    // Escape() returns a quoted literal — do not wrap again
+    $groupsql .= "UPPER(g.name) = UPPER(" . $DB->Escape($group) . ")";
 }
 if (!empty($groupsql)) {
     $customergroups = preg_replace("/\%groups/", $groupsql, $customergroups);
@@ -271,7 +272,7 @@ $res = $DB->GetAll(
         AND be_gross <> 0
         AND be_selling_date >= ?
         AND be_selling_date <= ?"
-        . ($divisionid ? ' AND c.divisionid = ' . $divisionid : '')
+        . ($divisionid ? ' AND c.divisionid = ' . intval($divisionid) : '')
         . (!empty($groupnames) ? $customergroups : "")
         . $customer_status_condition . "
     ORDER BY account_id",
@@ -280,8 +281,15 @@ $res = $DB->GetAll(
 
 if (!empty($res)) {
     foreach ($res as $key => $r) {
-        if (isset($billing_event_filter) && !preg_match('/^' . $billing_event_filter . '$/i', $r['be_desc'])) {
-            continue;
+        if (isset($billing_event_filter) && $billing_event_filter !== '') {
+            // Config is an intentional regex; invalid pattern must not abort invoicing.
+            $filter_ok = @preg_match('/^' . $billing_event_filter . '$/i', (string) $r['be_desc']);
+            if ($filter_ok === false) {
+                fwrite(STDERR, 'Invalid jambox.billing_event_filter regex — ignoring filter.' . PHP_EOL);
+                $billing_event_filter = null;
+            } elseif (!$filter_ok) {
+                continue;
+            }
         }
 
         // Group by LMS customerid (snapshot at import) so mid-month payer changes
@@ -519,6 +527,7 @@ foreach ($to_insert as $key => $i) {
             array($taxval, $cdate, $cdate)
         );
         if (empty($taxid)) {
+            $DB->RollbackTrans();
             die("Fatal error: tax rate with value of '" . $taxval . "' is not defined in database!" . PHP_EOL);
         }
 
