@@ -175,9 +175,10 @@ $LMS = new LMS($DB, $AUTH, $SYSLOG);
 if (isset($options['division'])) {
     if ($DB->ResourceExists('uiconfig.divisionid', LMSDB::RESOURCE_TYPE_COLUMN)) {
         $divisionid = $LMS->getDivisionIdByShortName($options['division']);
-        if (!empty($divisionid)) {
-            ConfigHelper::setFilter($divisionid);
+        if (empty($divisionid)) {
+            die('Unknown division: ' . $options['division'] . PHP_EOL);
         }
+        ConfigHelper::setFilter($divisionid);
     } else {
         die('--division parameter is not supported in your LMS+ version' . PHP_EOL);
     }
@@ -266,6 +267,7 @@ $stats = array(
     'skipped_existing' => 0,
     'skipped_invalid' => 0,
     'skipped_division' => 0,
+    'skipped_unresolved' => 0,
     'errors' => 0,
 );
 
@@ -319,7 +321,13 @@ if (!empty($events)) {
                 }
             }
 
-            if ($custid && $divisionid && $LMSTV->GetCustomerDivision($custid) != $divisionid) {
+            if (!$custid) {
+                $stats['skipped_unresolved']++;
+                fwrite(STDERR, 'Pominięto zdarzenie beid=' . $beid . ' — nie znaleziono klienta LMS dla cust_number=' . ($r['cust_number'] ?? '?') . '.' . PHP_EOL);
+                continue;
+            }
+
+            if ($divisionid && $LMSTV->GetCustomerDivision($custid) != $divisionid) {
                 $stats['skipped_division']++;
                 continue;
             }
@@ -406,6 +414,7 @@ $log(
     . ', skipped_existing=' . $stats['skipped_existing']
     . ', skipped_invalid=' . $stats['skipped_invalid']
     . ', skipped_division=' . $stats['skipped_division']
+    . ', skipped_unresolved=' . $stats['skipped_unresolved']
     . ', errors=' . $stats['errors'] . '.'
 );
 
