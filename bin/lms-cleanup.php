@@ -338,12 +338,16 @@ if (isset($resources['tickets'])) {
                 continue;
             }
 
-            // deleteTicket() removes attachment files immediately, so commit each
-            // ticket on its own and do not call it in test mode.
-            $DB->BeginTrans();
-            $result = $LMS->deleteTicket($ticketid);
-            if (!empty($result)) {
-                $DB->CommitTrans();
+            if ($DB->BeginTrans() === false) {
+                continue;
+            }
+
+            $attachmentDirs = array();
+            $result = $LMS->deleteTicket($ticketid, true, $attachmentDirs);
+            if (!empty($result) && $DB->CommitTrans() !== false) {
+                foreach ($attachmentDirs as $attachmentDir) {
+                    rrmdir($attachmentDir);
+                }
                 $count++;
             } else {
                 $DB->RollbackTrans();
