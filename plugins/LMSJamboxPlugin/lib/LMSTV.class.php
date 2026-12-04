@@ -91,7 +91,14 @@ class send
         unset($t[0]);
         $t = array_reverse($t);
         foreach ($t as $k => $v) {
-            $tmp .= $v['function']  .'(' .(@implode(',', $v["args"])). ') >> ';
+            $args = isset($v['args']) && is_array($v['args']) ? $v['args'] : array();
+            $args = array_map(function ($arg) {
+                if (is_scalar($arg) || $arg === null) {
+                    return (string) $arg;
+                }
+                return is_object($arg) ? get_class($arg) : gettype($arg);
+            }, $args);
+            $tmp .= $v['function'] . '(' . implode(',', $args) . ') >> ';
         }
         return $tmp;
     }
@@ -418,7 +425,7 @@ class LMSTV extends LMS
                 }
             }
             $this->_cleanCustomerCache($customerid);
-            if ($_SESSION['tv_cache']) {
+            if (!empty($_SESSION['tv_cache'])) {
                 $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('customer'));
             }
             return $cust_number;
@@ -544,7 +551,7 @@ class LMSTV extends LMS
             if (!is_array($res)) {
                 $res = array();
             }
-            if ($_SESSION['tv_cache']) {
+            if (!empty($_SESSION['tv_cache'])) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$customerid));
             }
         }
@@ -591,7 +598,7 @@ class LMSTV extends LMS
             if (!is_array($res)) {
                 $res = array();
             }
-            if ($_SESSION['tv_cache']) {
+            if (!empty($_SESSION['tv_cache'])) {
                 $this->tv_cache->save($res, $cache_name, array('stblist'));
             }
         }
@@ -639,7 +646,7 @@ class LMSTV extends LMS
                 return null;
             }
             $res = $this->normalizeCustomerRows($res);
-            if ($_SESSION['tv_cache'] && $res !== null) {
+            if (!empty($_SESSION['tv_cache']) && $res !== null) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$id));
             }
         } else {
@@ -666,7 +673,7 @@ class LMSTV extends LMS
             if (!is_array($res)) {
                 $res = array();
             }
-            if ($_SESSION['tv_cache']) {
+            if (!empty($_SESSION['tv_cache'])) {
                 $this->tv_cache->save($res, $cache_name, array('customermsgs', 'customermsgs'.$customerid));
             }
         }
@@ -846,7 +853,7 @@ class LMSTV extends LMS
             if (!is_array($res)) {
                 $res = array();
             }
-            if ($_SESSION['tv_cache']) {
+            if (!empty($_SESSION['tv_cache'])) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$customerid));
             }
         }
@@ -865,7 +872,7 @@ class LMSTV extends LMS
             if (!is_array($res)) {
                 $res = array();
             }
-            if ($_SESSION['tv_cache']) {
+            if (!empty($_SESSION['tv_cache'])) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$customerid));
             }
         }
@@ -884,7 +891,7 @@ class LMSTV extends LMS
             if (!is_array($res)) {
                 $res = array();
             }
-            if ($_SESSION['tv_cache']) {
+            if (!empty($_SESSION['tv_cache'])) {
                 $this->tv_cache->save($res, $cache_name, array('customer'.$customerid));
             }
         }
@@ -903,7 +910,7 @@ class LMSTV extends LMS
             if (!is_array($res)) {
                 $res = array();
             }
-            if ($_SESSION['tv_cache']) {
+            if (!empty($_SESSION['tv_cache'])) {
                 $this->tv_cache->save($res, $cache_name, array('subnetlist'));
             }
         }
@@ -911,7 +918,7 @@ class LMSTV extends LMS
     }
     public function SubnetSplit($subnet_id, $subnet_name1 = "", $subnet_name2 = "")
     {
-        if ($_SESSION['tv_cache']) {
+        if (!empty($_SESSION['tv_cache'])) {
             $this->tv_cache->clean(JamboxFileCache::CLEANING_MODE_MATCHING_ANY_TAG, array('subnetlist'));
         }
         $this->_cleanCustomerCache();
