@@ -167,7 +167,7 @@ interface LMSHelpdeskManagerInterface
 
     public function assignCategoryToTicket($categoryid, $ticketid);
 
-    public function deleteTicket($ticketid, $persistent = true);
+    public function deleteTicket($ticketid, $persistent = true, ?array &$attachmentDirs = null);
 
     public function getDivisionIdByTicketId($ticketid);
 }
