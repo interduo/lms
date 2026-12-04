@@ -3428,7 +3428,8 @@ class LMSHelpdeskManager extends LMSManager implements LMSHelpdeskManagerInterfa
         return $inserted;
     }
 
-    public function deleteTicket($ticketid, $persistent = true)
+    // Pass an array when deleting inside a transaction and remove its directories after commit.
+    public function deleteTicket($ticketid, $persistent = true, ?array &$attachmentDirs = null)
     {
         $userid = Auth::GetCurrentUser();
 
@@ -3474,7 +3475,6 @@ class LMSHelpdeskManager extends LMSManager implements LMSHelpdeskManagerInterfa
 
             $ticket_dir = $rt_dir . DIRECTORY_SEPARATOR . sprintf('%06d', $ticketid);
 
-            rrmdir($ticket_dir);
 
             if ($this->syslog) {
                 $this->syslog->AddMessage(SYSLOG::RES_TICKET, SYSLOG::OPER_DELETE, $args);
@@ -3486,7 +3486,16 @@ class LMSHelpdeskManager extends LMSManager implements LMSHelpdeskManagerInterfa
                 }
             }
 
-            return $this->db->Execute('DELETE FROM rttickets WHERE id = ?', array($ticketid));
+            $result = $this->db->Execute('DELETE FROM rttickets WHERE id = ?', array($ticketid));
+            if (!empty($result)) {
+                if ($attachmentDirs === null) {
+                    rrmdir($ticket_dir);
+                } else {
+                    $attachmentDirs[] = $ticket_dir;
+                }
+            }
+
+            return $result;
         } else {
             $result = $this->db->Execute(
                 'UPDATE rttickets SET deleted = ?, deltime = ?NOW?, deluserid = ? WHERE deleted = ? AND id = ?',
