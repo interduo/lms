@@ -264,6 +264,11 @@ if ($test) {
 }
 
 $billing_event_filter = ConfigHelper::getConfig('jambox.billing_event_filter', null, true);
+$billing_event_description = ConfigHelper::getConfig('jambox.billing_event_description', '%desc');
+$billing_event_msisdn_description = ConfigHelper::getConfig(
+    'jambox.billing_event_msisdn_description',
+    $billing_event_description
+);
 
 $res = $DB->GetAll(
     "SELECT b.* FROM tv_billingevent b
@@ -534,11 +539,25 @@ foreach ($to_insert as $key => $i) {
         $itemid++;
         $be_gross = $item['be_gross'];
 
+        $msisdn = isset($item['msisdn']) ? (string) $item['msisdn'] : '';
+        $description = strtr(
+            strlen($msisdn) ? $billing_event_msisdn_description : $billing_event_description,
+            array(
+                '%desc' => $item['be_desc'],
+                '%msisdn' => $msisdn,
+                '%account_id' => $item['account_id'],
+                '%cust_number' => $item['cust_number'],
+                '%selling_date' => $item['be_selling_date'],
+                '%package_id' => $item['package_id'],
+                '%event_id' => $item['beid'],
+            )
+        );
+
         $DB->Execute(
             "INSERT INTO invoicecontents (docid, value, taxid, prodid,
 			content, count, description, itemid, tariffid)
 			VALUES (?, ?, ?, '', 'usl.', 1, ?, ?, ?)",
-            array($docid, $netaccount ? round($item['be_gross'] / (1 + $vat_fraction), 2) : $item['be_gross'], $taxid, $item['be_desc'], $itemid, $fake_tariffid)
+            array($docid, $netaccount ? round($item['be_gross'] / (1 + $vat_fraction), 2) : $item['be_gross'], $taxid, $description, $itemid, $fake_tariffid)
         );
 
         $value =  $item['be_gross'] * -1;
@@ -546,20 +565,20 @@ foreach ($to_insert as $key => $i) {
             $DB->Execute(
                 "INSERT INTO cash (time, value, taxid, customerid, comment, docid, itemid, currency, currencyvalue)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                array($time, $value, $taxid, $customerid, $item['be_desc'], $docid, $itemid, 'PLN', 1.00)
+                array($time, $value, $taxid, $customerid, $description, $docid, $itemid, 'PLN', 1.00)
             );
         } else {
             $DB->Execute(
                 "INSERT INTO cash (time, value, taxid, customerid, comment, docid, itemid)
 				VALUES (?, ?, ?, ?, ?, ?, ?)",
-                array($time, $value, $taxid, $customerid, $item['be_desc'], $docid, $itemid)
+                array($time, $value, $taxid, $customerid, $description, $docid, $itemid)
             );
         }
         if (!$quiet) {
             echo 'CID:' . $customerid
                 . "\tDOCNUMBER:" . $fullnumber
                 . "\tVAL:" . $item['be_gross'] . ($documents_currency_exists ? ' PLN' : '')
-                . "\tDESC:" . $item['be_desc'] . PHP_EOL;
+                . "\tDESC:" . $description . PHP_EOL;
         }
 
         $DB->Execute("UPDATE tv_billingevent SET docid = ? WHERE id = ?", array($docid, $item['id']));

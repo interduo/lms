@@ -197,6 +197,56 @@ $suspended_customers = $DB->GetAllByKey(
     'id'
 );
 
+$msisdn_lookup = ConfigHelper::checkConfig('jambox.billing_event_msisdn_lookup');
+$msisdn_by_cust_number = array();
+$msisdn_column_exists = $DB->ResourceExists('tv_billingevent.msisdn', LMSDB::RESOURCE_TYPE_COLUMN);
+
+/**
+ * Resolve MVNO phone for a billing event via custGetSubscriptions (lms-plus feature).
+ */
+function getBillingEventMsisdn($LMSTV, &$msisdn_by_cust_number, $event)
+{
+    $cust_number = $event['cust_number'];
+
+    if (!isset($msisdn_by_cust_number[$cust_number])) {
+        $msisdns = array();
+        try {
+            $accounts = $LMSTV->get('custGetSubscriptions', array((string) $cust_number));
+        } catch (Exception $e) {
+            $accounts = array();
+        }
+        if (is_array($accounts)) {
+            foreach ($accounts as $account) {
+                if (empty($account['subscriptions']) || !is_array($account['subscriptions'])) {
+                    continue;
+                }
+                foreach ($account['subscriptions'] as $subscription) {
+                    if (!empty($subscription['msisdn'])) {
+                        $msisdns[$account['account_id']][$subscription['package_id']][$subscription['msisdn']] = true;
+                    }
+                }
+            }
+        }
+        $msisdn_by_cust_number[$cust_number] = $msisdns;
+    }
+
+    if (!isset($msisdn_by_cust_number[$cust_number][$event['account_id']])) {
+        return null;
+    }
+    $account_msisdns = $msisdn_by_cust_number[$cust_number][$event['account_id']];
+
+    if (isset($account_msisdns[$event['package_id']])) {
+        $candidates = $account_msisdns[$event['package_id']];
+    } else {
+        $candidates = array();
+        foreach ($account_msisdns as $package_msisdns) {
+            $candidates += $package_msisdns;
+        }
+    }
+
+    return count($candidates) == 1 ? (string) key($candidates) : null;
+}
+
 /**
  * Flatten billingEventsGet payload into a list of event structs.
  * Handles: list of events, single event, map keyed by SGT beid, accidental nesting.
@@ -296,7 +346,22 @@ if (!empty($events)) {
             }
             $beid = (string) $beid;
 
-            if ($DB->GetOne('SELECT beid FROM tv_billingevent WHERE beid = ?', array($beid))) {
+            $existing = $DB->GetRow(
+                'SELECT id, docid' . ($msisdn_column_exists ? ', msisdn' : '') . ' FROM tv_billingevent WHERE beid = ?',
+                array($beid)
+            );
+            if ($existing) {
+                if ($msisdn_lookup && $msisdn_column_exists
+                    && empty($existing['docid']) && !isset($existing['msisdn'])
+                ) {
+                    $msisdn = getBillingEventMsisdn($LMSTV, $msisdn_by_cust_number, $r);
+                    if (isset($msisdn)) {
+                        $DB->Execute(
+                            'UPDATE tv_billingevent SET msisdn = ? WHERE id = ?',
+                            array($msisdn, $existing['id'])
+                        );
+                    }
+                }
                 $stats['skipped_existing']++;
                 continue;
             }
@@ -357,25 +422,36 @@ if (!empty($events)) {
                 $package_id = $r['package_id'];
             }
 
+            $insert_cols = 'customerid, account_id, be_selling_date, be_desc, be_vat, be_gross, be_b2b_netto,
+					group_id, cust_number, package_id, tv_suspend_billing, hash, beid';
+            $insert_vals = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?';
+            $insert_args = array(
+                $custid,
+                $r['account_id'],
+                $r['be_selling_date'],
+                isset($r['be_desc']) ? $r['be_desc'] : '',
+                !isset($r['be_vat']) || $r['be_vat'] === '' || $r['be_vat'] === null ? 0 : $r['be_vat'],
+                isset($r['be_gross']) && $r['be_gross'] !== '' && $r['be_gross'] !== null ? $r['be_gross'] : 0,
+                array_key_exists('be_b2b_netto', $r) ? $r['be_b2b_netto'] : null,
+                empty($r['group_id']) ? 0 : $r['group_id'],
+                $r['cust_number'],
+                $package_id,
+                $custid && isset($suspended_customers[$custid]) ? $suspended_customers[$custid]['tv_suspend_billing'] : 0,
+                md5($beid),
+                $beid,
+            );
+            if ($msisdn_column_exists) {
+                $insert_cols .= ', msisdn';
+                $insert_vals .= ', ?';
+                $insert_args[] = $msisdn_lookup
+                    ? getBillingEventMsisdn($LMSTV, $msisdn_by_cust_number, $r)
+                    : null;
+            }
+
             $affected = $DB->Execute(
-                'INSERT INTO tv_billingevent (customerid, account_id, be_selling_date, be_desc, be_vat, be_gross, be_b2b_netto,
-					group_id, cust_number, package_id, tv_suspend_billing, hash, beid)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                array(
-                    $custid,
-                    $r['account_id'],
-                    $r['be_selling_date'],
-                    isset($r['be_desc']) ? $r['be_desc'] : '',
-                    !isset($r['be_vat']) || $r['be_vat'] === '' || $r['be_vat'] === null ? 0 : $r['be_vat'],
-                    isset($r['be_gross']) && $r['be_gross'] !== '' && $r['be_gross'] !== null ? $r['be_gross'] : 0,
-                    array_key_exists('be_b2b_netto', $r) ? $r['be_b2b_netto'] : null,
-                    empty($r['group_id']) ? 0 : $r['group_id'],
-                    $r['cust_number'],
-                    $package_id,
-                    $custid && isset($suspended_customers[$custid]) ? $suspended_customers[$custid]['tv_suspend_billing'] : 0,
-                    md5($beid),
-                    $beid,
-                )
+                'INSERT INTO tv_billingevent (' . $insert_cols . ')
+				VALUES (' . $insert_vals . ')',
+                $insert_args
             );
 
             $db_errors = array_values(array_filter(

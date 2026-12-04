@@ -32,7 +32,7 @@
 class LMSJamboxPlugin extends LMSPlugin
 {
     const PLUGIN_DIRECTORY_NAME = 'LMSJamboxPlugin';
-    const PLUGIN_DB_VERSION = '2026112711';
+    const PLUGIN_DB_VERSION = '2026120400';
     const PLUGIN_NAME = 'Jambox';
     const PLUGIN_ALIAS = 'jambox';
     const PLUGIN_DESCRIPTION = 'Jambox Platform Support';
