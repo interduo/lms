@@ -2699,10 +2699,10 @@ class LMS
         return $manager->assignCategoryToTicket($categoryid, $ticketid);
     }
 
-    public function deleteTicket($ticketid, $persistent = true)
+    public function deleteTicket($ticketid, $persistent = true, ?array &$attachmentDirs = null)
     {
         $manager = $this->getHelpdeskManager();
-        return $manager->deleteTicket($ticketid, $persistent);
+        return $manager->deleteTicket($ticketid, $persistent, $attachmentDirs);
     }
 
     public function getDivisionIdByTicketId($ticketid)
