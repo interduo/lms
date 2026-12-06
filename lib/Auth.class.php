@@ -211,7 +211,7 @@ class Auth
                 if ($this->id) {
                     if ($this->authcoderequired) {
                         if (isset($this->authcode)) {
-                            writesyslog('Bad authentication code (' . ($this->authcode ?? '-') . ') for ' . $this->login, LOG_WARNING);
+                            writesyslog('Bad authentication code for ' . $this->login, LOG_WARNING);
                         }
                     } else {
                         if (!$this->hostverified) {
