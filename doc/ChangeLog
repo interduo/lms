@@ -1340,6 +1340,13 @@ version 28-git (????-??-??):
   - enhancement: invoice list can be filtered by value from and value to; equal bounds match that exact value [interduo]
   - enhancement: userpanel login history and active customer sessions list with session termination
     in userpanel configuration; 'userpanel.login_history_days' (default 365, 0 - keep forever) [interduo]
+  - enhancement: userpanel: customer account is temporarily locked or has to change password after
+    successful logins from more than the limit of different networks (AS numbers) within the period
+    (variables: userpanel.login_asn_limit (default: 0 - disabled), userpanel.login_asn_period (hours,
+    default: 24), userpanel.login_asn_action (lock or passwd_change, default: lock)); AS data from RIPE RIS
+    are refreshed by new bin/lms-userpanel-asn.php, without them logins are grouped by /24 and /48 networks;
+    number of failed logins before the temporary lock and the lock time are configurable
+    (userpanel.login_failed_limit, default: 3, userpanel.login_lock_time, seconds, default: 600) [interduo]
 
 version 27.0 (2021-08-20):
 

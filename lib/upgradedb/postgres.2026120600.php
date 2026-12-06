@@ -32,6 +32,7 @@ if (!$this->ResourceExists('up_login_history', LMSDB::RESOURCE_TYPE_TABLE)) {
                 CONSTRAINT up_login_history_customerid_fkey REFERENCES customers (id) ON DELETE CASCADE ON UPDATE CASCADE,
             login varchar(255) NOT NULL DEFAULT '',
             ip varchar(46) NOT NULL DEFAULT '',
+            asn bigint DEFAULT NULL,
             useragent varchar(255) NOT NULL DEFAULT '',
             result smallint NOT NULL DEFAULT 0,
             dt bigint NOT NULL DEFAULT 0,

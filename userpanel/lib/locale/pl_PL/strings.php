@@ -138,7 +138,7 @@ $_LANG['Userpanel PIN validation'] = 'Walidacja PIN przy logowaniu do Panelu kli
 $_LANG['Update'] = 'Uaktualnij';
 $_LANG['<!userpanel>Confirm'] = 'Zapoznałem/am się';
 
-$_LANG['Access is temporarily blocked. Please try again in 10 minutes.'] = 'Dostęp został tymczasowo zablokowany. Spróbuj ponownie za 10 minut.';
+$_LANG['Access is temporarily blocked. Please try again in $a min.'] = 'Dostęp został tymczasowo zablokowany. Spróbuj ponownie za $a min.';
 
 $_LANG['Allowed customer status'] = 'Dozwolony status klienta';
 
@@ -169,3 +169,16 @@ $_LANG['Terminate session'] = 'Zakończ sesję';
 $_LANG['Are you sure, you want to terminate this session?'] = 'Czy na pewno chcesz zakończyć tę sesję?';
 $_LANG['Customers\' login history'] = 'Historia logowań klientów';
 $_LANG['Active customer sessions'] = 'Aktywne sesje klientów';
+
+$_LANG['AS number:'] = 'Numer AS:';
+$_LANG['Failed logins before account lock:'] = 'Błędne logowania przed zablokowaniem konta:';
+$_LANG['Number of failed login attempts after which the account is temporarily locked. Default: 3.'] = 'Liczba błędnych prób logowania, po której konto zostaje tymczasowo zablokowane. Domyślnie: 3.';
+$_LANG['Account lock time (seconds):'] = 'Czas blokady konta (sekundy):';
+$_LANG['Time in which failed logins are counted and for which the account stays locked. Default: 600.'] = 'Czas, w którym liczone są błędne logowania i na który konto zostaje zablokowane. Domyślnie: 600.';
+$_LANG['Networks (AS) per login period:'] = 'Liczba sieci (AS) w okresie logowań:';
+$_LANG['Maximum number of different networks (AS numbers) from which a customer can log in within the login period. A login from a new network above the limit triggers the action below. 0 - disabled. AS data is refreshed by bin/lms-userpanel-asn.php.'] = 'Maksymalna liczba różnych sieci (numerów AS), z których klient może się zalogować w okresie logowań. Logowanie z nowej sieci ponad limit uruchamia poniższą akcję. 0 - wyłączone. Dane AS odświeża bin/lms-userpanel-asn.php.';
+$_LANG['Login period (hours):'] = 'Okres logowań (godziny):';
+$_LANG['Time in which logins from different networks are counted. Default: 24.'] = 'Czas, w którym liczone są logowania z różnych sieci. Domyślnie: 24.';
+$_LANG['Action after exceeding the limit:'] = 'Akcja po przekroczeniu limitu:';
+$_LANG['lock the account temporarily'] = 'zablokuj konto tymczasowo';
+$_LANG['require password change'] = 'wymagaj zmiany hasła';

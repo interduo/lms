@@ -24,6 +24,8 @@
  *  $Id$
  */
 
+require_once(__DIR__ . DIRECTORY_SEPARATOR . 'AsnDatabase.class.php');
+
 class Session
 {
     public $id;
@@ -56,6 +58,8 @@ class Session
     private $phoneNumbers = array();
     private $restoreFailure = null;
     private $restoreCustomerId = null;
+    private $loginFailedLimit;
+    private $loginLockTime;
 
     public function __construct(&$DB, $timeout = 600)
     {
@@ -79,6 +83,14 @@ class Session
             ),
             true
         ));
+        $this->loginFailedLimit = intval(ConfigHelper::getConfig('userpanel.login_failed_limit', 3));
+        if ($this->loginFailedLimit < 1) {
+            $this->loginFailedLimit = 3;
+        }
+        $this->loginLockTime = intval(ConfigHelper::getConfig('userpanel.login_lock_time', 600));
+        if ($this->loginLockTime < 1) {
+            $this->loginLockTime = 600;
+        }
         $this->ip = str_replace('::ffff:', '', $_SERVER['REMOTE_ADDR']);
         $this->timeout = $timeout;
 
@@ -411,6 +423,7 @@ class Session
                         && hash_equals((string) $session_authcode, $authcode)) {
                         $this->islogged = true;
                         $this->isPasswdChangeRequired = $this->unsecure_pin_validity && !preg_match('/^\$[0-9a-z]+\$/', $authinfo['passwd']);
+                        $this->isPasswdChangeRequired = $this->isLoginAsnPasswdChangeRequired($this->id) || $this->isPasswdChangeRequired;
                         $this->authcoderequired = '';
 
                         $this->login = $this->id;
@@ -425,7 +438,7 @@ class Session
                         $authinfo['id'] = $this->id;
                         $authinfo['lastlogindate'] = time();
                         $authinfo['lastloginip'] = $this->ip;
-                        $authinfo['enabled'] = 3;
+                        $authinfo['enabled'] = $this->loginFailedLimit;
                         $this->SetCustomerAuthInfo($authinfo);
 
                         $this->logLogin('Logged in (using authentication code).', $this->id, LOG_INFO, USERPANEL_LOGIN_SUCCESS);
@@ -455,11 +468,15 @@ class Session
 
                 if ($authdata != null) {
                     $authinfo = $this->GetCustomerAuthInfo($authdata['id']);
+                    if ($authdata['passwd'] != null && ($asnViolation = $this->getLoginAsnViolation($authdata['id'], 'lock')) !== null) {
+                        $authinfo = $this->lockCustomerLogin($authinfo, $authdata['id']);
+                        $this->logLogin($asnViolation . ', account locked', $authdata['id']);
+                    }
                     if ($authinfo != null && isset($authinfo['enabled'])
                         && $authinfo['enabled'] == 0
-                        && time() - $authinfo['failedlogindate'] < 600) {
+                        && time() - $authinfo['failedlogindate'] < $this->loginLockTime) {
                         $authdata['passwd'] = null;
-                        $this->error = trans('Access is temporarily blocked. Please try again in 10 minutes.');
+                        $this->error = trans('Access is temporarily blocked. Please try again in $a min.', ceil($this->loginLockTime / 60));
                         $this->logLogin('Login denied (temporarily blocked)', $authdata['id'], LOG_WARNING, USERPANEL_LOGIN_BLOCKED);
                     } else {
                         if ($authdata['passwd'] != null) {
@@ -548,6 +565,7 @@ class Session
                                 } else {
                                     $this->save('session_login', $this->login);
 
+                                    $this->isPasswdChangeRequired = $this->isLoginAsnPasswdChangeRequired($this->id) || $this->isPasswdChangeRequired;
                                     $this->save('passwd_change_required', $this->isPasswdChangeRequired);
 
                                     if ($authinfo == null || $authinfo['failedlogindate'] == null) {
@@ -557,7 +575,7 @@ class Session
                                     $authinfo['id'] = $this->id;
                                     $authinfo['lastlogindate'] = time();
                                     $authinfo['lastloginip'] = $this->ip;
-                                    $authinfo['enabled'] = 3;
+                                    $authinfo['enabled'] = $this->loginFailedLimit;
                                     $this->SetCustomerAuthInfo($authinfo);
 
                                     $this->logLogin('Logged in.', $this->id, LOG_INFO, USERPANEL_LOGIN_SUCCESS);
@@ -575,12 +593,12 @@ class Session
                                 $authinfo['failedlogindate'] = 0;
                             }
 
-                            if (time() - $authinfo['failedlogindate'] < 600) {
+                            if (time() - $authinfo['failedlogindate'] < $this->loginLockTime) {
                                 if (isset($authinfo['enabled']) && $authinfo['enabled'] > 0) {
                                     $authinfo['enabled'] -= 1;
                                 }
                             } else {
-                                $authinfo['enabled'] = 2;
+                                $authinfo['enabled'] = $this->loginFailedLimit - 1;
                             }
 
                             $authinfo['failedlogindate'] = time();
@@ -631,11 +649,12 @@ class Session
     {
         if (isset($historyResult)) {
             $this->db->Execute(
-                'INSERT INTO up_login_history (customerid, login, ip, useragent, result, dt) VALUES (?, ?, ?, ?, ?, ?NOW?)',
+                'INSERT INTO up_login_history (customerid, login, ip, asn, useragent, result, dt) VALUES (?, ?, ?, ?, ?, ?, ?NOW?)',
                 [
                     empty($customerId) ? null : $customerId,
                     mb_substr((string) $this->login, 0, 255),
                     Utils::getClientIp(),
+                    AsnDatabase::lookup(Utils::getClientIp()),
                     mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255),
                     $historyResult,
                 ]
@@ -646,6 +665,79 @@ class Session
             $message = 'Customer ID ' . $customerId . ': ' . lcfirst($message);
         }
         writesyslog($message . ' client_ip=' . (Utils::getClientIp() ?: 'unknown'), $level);
+    }
+
+    private function lockCustomerLogin(array $authinfo, int $customerId): array
+    {
+        if (!isset($authinfo['lastlogindate'])) {
+            $authinfo['lastlogindate'] = 0;
+            $authinfo['lastloginip'] = '';
+        }
+        $authinfo['id'] = $customerId;
+        $authinfo['enabled'] = 0;
+        $authinfo['failedlogindate'] = time();
+        $authinfo['failedloginip'] = $this->ip;
+        $this->SetCustomerAuthInfo($authinfo);
+
+        return $authinfo;
+    }
+
+    private function getLoginAsnViolation(int $customerId, string $action): ?string
+    {
+        $limit = intval(ConfigHelper::getConfig('userpanel.login_asn_limit', 0));
+        if ($limit < 1 || ConfigHelper::getConfig('userpanel.login_asn_action', 'lock') != $action) {
+            return null;
+        }
+
+        $ip = Utils::getClientIp();
+        if (!AsnDatabase::isPublicAddress($ip)) {
+            return null;
+        }
+
+        if (!AsnDatabase::isAvailable()) {
+            $marker = (defined('CACHE_DIR') ? CACHE_DIR : sys_get_temp_dir()) . DIRECTORY_SEPARATOR . 'userpanel-asn-error';
+            if (!is_file($marker) || time() - filemtime($marker) >= 3600) {
+                touch($marker);
+                writesyslog('AS number data is missing, grouping logins by /24 and /48 networks, run bin/lms-userpanel-asn.php', LOG_ERR);
+            }
+        }
+
+        $hours = intval(ConfigHelper::getConfig('userpanel.login_asn_period', 24));
+        if ($hours < 1) {
+            $hours = 24;
+        }
+
+        $networks = [];
+        $logins = $this->db->GetAll(
+            'SELECT DISTINCT ip, asn FROM up_login_history WHERE customerid = ? AND result = ? AND dt >= ?NOW? - ?',
+            [$customerId, USERPANEL_LOGIN_SUCCESS, $hours * 3600]
+        );
+        foreach ($logins as $login) {
+            if (AsnDatabase::isPublicAddress($login['ip'])) {
+                $networks[AsnDatabase::getNetworkKey($login['ip'], isset($login['asn']) ? intval($login['asn']) : null)] = true;
+            }
+        }
+
+        $network = AsnDatabase::getNetworkKey($ip, AsnDatabase::lookup($ip));
+        if (isset($networks[$network]) || count($networks) < $limit) {
+            return null;
+        }
+        $networks[$network] = true;
+
+        return 'Logins from ' . count($networks) . ' networks (' . implode(', ', array_slice(array_keys($networks), 0, 10))
+            . (count($networks) > 10 ? ', ...' : '') . ') within ' . $hours . ' hours';
+    }
+
+    private function isLoginAsnPasswdChangeRequired(int $customerId): bool
+    {
+        $asnViolation = $this->getLoginAsnViolation($customerId, 'passwd_change');
+        if ($asnViolation === null) {
+            return false;
+        }
+
+        $this->logLogin($asnViolation . ', password change required', $customerId);
+
+        return true;
     }
 
     public function getPostToken()

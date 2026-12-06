@@ -5,7 +5,7 @@
 <table class="lmsbox lms-ui-background-cycle">
 	<thead>
 	<tr>
-		<td colspan="6">
+		<td colspan="7">
 			<form method="post" name="loginhistory" id="loginhistory" action="?m=userpanel&f=loginhistory">
 				<div class="lms-ui-filter-container">
 					<div class="lms-ui-filter-definition">
@@ -52,6 +52,7 @@
 		<td class="bold nobr">{trans("Customer:")}</td>
 		<td class="bold nobr">{trans("Login:")}</td>
 		<td class="bold nobr">{trans("IP address:")}</td>
+		<td class="bold nobr">{trans("AS number:")}</td>
 		<td class="bold nobr">{trans("Result:")}</td>
 		<td class="bold">{trans("User agent:")}</td>
 	</tr>
@@ -69,19 +70,20 @@
 		</td>
 		<td class="nobr">{$entry.login|escape}</td>
 		<td class="nobr">{$entry.ip|escape}</td>
+		<td class="nobr">{if $entry.asn}AS{$entry.asn|escape}{/if}</td>
 		<td class="nobr{if $entry.result != $smarty.const.USERPANEL_LOGIN_SUCCESS} alert{/if}">{$_USERPANEL_LOGIN_RESULTS[$entry.result]|default:$entry.result}</td>
 		<td>{$entry.useragent|escape}</td>
 	</tr>
 	{foreachelse}
 	<tr>
-		<td colspan="6" class="empty-table">{trans("No records found.")}</td>
+		<td colspan="7" class="empty-table">{trans("No records found.")}</td>
 	</tr>
 	{/foreach}
 	</tbody>
 	{if $pagination->getTotal()}
 	<tfoot>
 	<tr>
-		<td colspan="6" class="lms-ui-pagination">
+		<td colspan="7" class="lms-ui-pagination">
 			{$layout.module = "userpanel&f=loginhistory"}
 			{include file="pagination.html" form="loginhistory"}
 		</td>

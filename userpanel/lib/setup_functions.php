@@ -97,6 +97,12 @@ function module_setup()
     $SMARTY->assign('google_recaptcha_sitekey', ConfigHelper::getConfig('userpanel.google_recaptcha_sitekey', ''));
     $SMARTY->assign('google_recaptcha_secret', ConfigHelper::getConfig('userpanel.google_recaptcha_secret', ''));
     $SMARTY->assign('timeout', intval(ConfigHelper::getConfig('userpanel.timeout')));
+    foreach (['login_failed_limit' => 3, 'login_lock_time' => 600, 'login_asn_period' => 24] as $var => $default) {
+        $value = intval(ConfigHelper::getConfig('userpanel.' . $var, $default));
+        $SMARTY->assign($var, $value > 0 ? $value : $default);
+    }
+    $SMARTY->assign('login_asn_limit', max(0, intval(ConfigHelper::getConfig('userpanel.login_asn_limit', 0))));
+    $SMARTY->assign('login_asn_action', ConfigHelper::getConfig('userpanel.login_asn_action', 'lock') == 'passwd_change' ? 'passwd_change' : 'lock');
     $SMARTY->assign('sms_credential_reminders', ConfigHelper::checkConfig('userpanel.sms_credential_reminders'));
     $SMARTY->assign('mail_credential_reminders', ConfigHelper::checkConfig('userpanel.mail_credential_reminders'));
     $SMARTY->assign('pin_validation', ConfigHelper::checkConfig('userpanel.pin_validation'));
@@ -336,6 +342,21 @@ function module_submit_setup()
         $DB->Execute("UPDATE uiconfig SET value = ? WHERE section = 'userpanel' AND var = 'timeout'", array(intval($_POST['timeout'])));
     } else {
         $DB->Execute("INSERT INTO uiconfig (section, var, value) VALUES('userpanel', 'timeout', ?)", array(intval($_POST['timeout'])));
+    }
+
+    $loginVars = [];
+    foreach (['login_failed_limit' => 3, 'login_lock_time' => 600, 'login_asn_period' => 24] as $var => $default) {
+        $value = intval($_POST[$var] ?? $default);
+        $loginVars[$var] = $value > 0 ? $value : $default;
+    }
+    $loginVars['login_asn_limit'] = max(0, intval($_POST['login_asn_limit'] ?? 0));
+    $loginVars['login_asn_action'] = ($_POST['login_asn_action'] ?? '') == 'passwd_change' ? 'passwd_change' : 'lock';
+    foreach ($loginVars as $var => $value) {
+        if ($DB->GetOne('SELECT 1 FROM uiconfig WHERE section = ? AND var = ?', ['userpanel', $var])) {
+            $DB->Execute('UPDATE uiconfig SET value = ? WHERE section = ? AND var = ?', [$value, 'userpanel', $var]);
+        } else {
+            $DB->Execute('INSERT INTO uiconfig (section, var, value) VALUES (?, ?, ?)', ['userpanel', $var, $value]);
+        }
     }
 
     if ($DB->GetOne("SELECT 1 FROM uiconfig WHERE section = 'userpanel' AND var = 'pin_validation'")) {

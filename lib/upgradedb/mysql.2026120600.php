@@ -30,6 +30,7 @@ if (!$this->ResourceExists('up_login_history', LMSDB::RESOURCE_TYPE_TABLE)) {
             customerid int(11) DEFAULT NULL,
             login varchar(255) NOT NULL DEFAULT '',
             ip varchar(46) NOT NULL DEFAULT '',
+            asn bigint DEFAULT NULL,
             useragent varchar(255) NOT NULL DEFAULT '',
             result smallint NOT NULL DEFAULT 0,
             dt int(16) NOT NULL DEFAULT 0,

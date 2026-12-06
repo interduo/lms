@@ -323,6 +323,67 @@
         </tr>
         <tr>
             <td class="nobr">
+                <label for="login_failed_limit">
+                    {trans("Failed logins before account lock:")}
+                </label>
+            </td>
+            <td>
+                <input type="number" min="1" size="20" name="login_failed_limit" id="login_failed_limit"
+                    value="{$login_failed_limit}" form="general-settings-form"
+                    {tip text="Number of failed login attempts after which the account is temporarily locked. Default: 3."}>
+            </td>
+        </tr>
+        <tr>
+            <td class="nobr">
+                <label for="login_lock_time">
+                    {trans("Account lock time (seconds):")}
+                </label>
+            </td>
+            <td>
+                <input type="number" min="1" size="20" name="login_lock_time" id="login_lock_time"
+                    value="{$login_lock_time}" form="general-settings-form"
+                    {tip text="Time in which failed logins are counted and for which the account stays locked. Default: 600."}>
+            </td>
+        </tr>
+        <tr>
+            <td class="nobr">
+                <label for="login_asn_limit">
+                    {trans("Networks (AS) per login period:")}
+                </label>
+            </td>
+            <td>
+                <input type="number" min="0" size="20" name="login_asn_limit" id="login_asn_limit"
+                    value="{$login_asn_limit}" form="general-settings-form"
+                    {tip text="Maximum number of different networks (AS numbers) from which a customer can log in within the login period. A login from a new network above the limit triggers the action below. 0 - disabled. AS data is refreshed by bin/lms-userpanel-asn.php."}>
+            </td>
+        </tr>
+        <tr>
+            <td class="nobr">
+                <label for="login_asn_period">
+                    {trans("Login period (hours):")}
+                </label>
+            </td>
+            <td>
+                <input type="number" min="1" size="20" name="login_asn_period" id="login_asn_period"
+                    value="{$login_asn_period}" form="general-settings-form"
+                    {tip text="Time in which logins from different networks are counted. Default: 24."}>
+            </td>
+        </tr>
+        <tr>
+            <td class="nobr">
+                <label for="login_asn_action">
+                    {trans("Action after exceeding the limit:")}
+                </label>
+            </td>
+            <td>
+                <select name="login_asn_action" id="login_asn_action" form="general-settings-form">
+                    <option value="lock"{if $login_asn_action == "lock"} selected{/if}>{trans("lock the account temporarily")}</option>
+                    <option value="passwd_change"{if $login_asn_action == "passwd_change"} selected{/if}>{trans("require password change")}</option>
+                </select>
+            </td>
+        </tr>
+        <tr>
+            <td class="nobr">
                 <label for="allowed_customer_status">
                     {trans("Allowed customer status")}
                 </label>
