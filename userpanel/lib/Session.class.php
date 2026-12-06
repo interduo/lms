@@ -460,6 +460,7 @@ class Session
                         && time() - $authinfo['failedlogindate'] < 600) {
                         $authdata['passwd'] = null;
                         $this->error = trans('Access is temporarily blocked. Please try again in 10 minutes.');
+                        $this->logLogin('Login denied (temporarily blocked)', $authdata['id']);
                     } else {
                         if ($authdata['passwd'] != null) {
                             $this->islogged = true;
