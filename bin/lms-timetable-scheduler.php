@@ -117,8 +117,8 @@ function shiftEventEndDate(int $date, array $event): int
 $today = strtotime('today');
 
 $ticketsToPlan = $DB->GetAll(
-    'SELECT id FROM rttickets WHERE deleted = 0 AND periodicity > 0 AND state <> ? ORDER BY createtime DESC',
-    [RT_RESOLVED]
+    'SELECT id FROM rttickets WHERE deleted = 0 AND periodicity > ? AND state <> ? ORDER BY createtime DESC',
+    [DISPOSABLE, RT_RESOLVED]
 );
 if (empty($ticketsToPlan)) {
     exit(0);
