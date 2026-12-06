@@ -93,11 +93,25 @@ function nextOccurrence(int $anchor, int $periodicity, int $after, int $today): 
         if (!isset($date)) {
             return null;
         }
+        $date = skipHolidays($date);
         if ($date > $after && $date >= $today) {
-            return skipHolidays($date);
+            return $date;
         }
     }
     return null;
+}
+
+function shiftEventEndDate(int $date, array $event): int
+{
+    if (empty($event['enddate'])) {
+        return 0;
+    }
+
+    $calendar = new DateTimeImmutable();
+    $start = $calendar->setTimestamp((int) $event['date'])->setTime(0, 0);
+    $end = $calendar->setTimestamp((int) $event['enddate'])->setTime(0, 0);
+
+    return $calendar->setTimestamp($date)->add($start->diff($end))->getTimestamp();
 }
 
 $today = strtotime('today');
@@ -155,7 +169,7 @@ foreach ($ticketsToPlan as $t) {
             'date' => $date,
             'begintime' => $lastEvent['begintime'] ?? 0,
             'endtime' => $lastEvent['endtime'] ?? 0,
-            'enddate' => empty($lastEvent['enddate']) ? 0 : $date + ($lastEvent['enddate'] - $lastEvent['date']),
+            'enddate' => shiftEventEndDate($date, $lastEvent),
             'title' => $ticket['messages'][0]['subject'] ?? null,
             'description' => $lastEvent['description'] ?? ($ticket['messages'][0]['body'] ?? null),
             'note' => $lastEvent['note'] ?? null,
