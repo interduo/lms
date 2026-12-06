@@ -102,12 +102,10 @@ function nextOccurrence(int $anchor, int $periodicity, int $after, int $today): 
 
 $today = strtotime('today');
 
-$ticketsToPlan = $LMS->GetQueueContents([
-    'periodicity' => -1,
-    'state' => -1,
-    'count' => false,
-    'short' => true,
-]);
+$ticketsToPlan = $DB->GetAll(
+    'SELECT id FROM rttickets WHERE deleted = 0 AND periodicity > 0 AND state <> ? ORDER BY createtime DESC',
+    [RT_RESOLVED]
+);
 if (empty($ticketsToPlan)) {
     exit(0);
 }
