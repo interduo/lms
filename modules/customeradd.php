@@ -146,7 +146,7 @@ if (isset($_POST['customeradd'])) {
 
     if (count($customeradd)) {
         foreach ($customeradd as $key => $value) {
-            if ($key != 'uid' && $key != 'wysiwyg' && !in_array($key, $contacttypes)) {
+            if ($key != 'uid' && $key != 'wysiwyg' && $key != 'pin' && !in_array($key, $contacttypes)) {
                 $customeradd[$key] = trim_rec($value);
             }
         }

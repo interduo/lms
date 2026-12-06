@@ -44,7 +44,7 @@ if (count($useradd)) {
     $error = array();
 
     foreach ($useradd as $key => $value) {
-        if (!is_array($value)) {
+        if (!is_array($value) && !in_array($key, ['password', 'confirm', 'netpassword', 'confirmnetpassword'])) {
             $useradd[$key] = trim($value);
         }
     }
