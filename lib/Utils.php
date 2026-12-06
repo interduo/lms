@@ -193,6 +193,78 @@ class Utils
         return false;
     }
 
+    /** Resolve the request address for logging, honoring only explicitly trusted proxy hops. */
+    public static function getClientIp(): string
+    {
+        $peer = self::normalizeClientIp($_SERVER['REMOTE_ADDR'] ?? '');
+        $forwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
+        if ($peer === '' || $forwarded === '') {
+            return $peer;
+        }
+
+        $proxies = array_map('trim', explode(',', ConfigHelper::getConfig('phpui.trusted_proxies', '')));
+        if (!self::isTrustedProxy($peer, $proxies)) {
+            return $peer;
+        }
+
+        // Do not consider addresses further left than the first untrusted hop.
+        foreach (array_reverse(explode(',', $forwarded)) as $forwardedIp) {
+            $ip = self::normalizeClientIp(trim($forwardedIp));
+            if ($ip === '') {
+                return $peer;
+            }
+            if (!self::isTrustedProxy($ip, $proxies)) {
+                return $ip;
+            }
+        }
+
+        return $peer;
+    }
+
+    private static function normalizeClientIp(string $ip): string
+    {
+        if (!check_ip($ip) && !check_ipv6($ip)) {
+            return '';
+        }
+        $bytes = inet_pton($ip);
+        if (strlen($bytes) === 16 && substr($bytes, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+            $bytes = substr($bytes, 12);
+        }
+        return inet_ntop($bytes);
+    }
+
+    private static function isTrustedProxy(string $ip, array $proxies): bool
+    {
+        $ipBytes = inet_pton($ip);
+        foreach ($proxies as $proxy) {
+            [$network, $prefix] = array_pad(explode('/', $proxy, 2), 2, null);
+            if (!check_ip($network) && !check_ipv6($network)) {
+                continue;
+            }
+
+            $networkBytes = inet_pton($prefix === null ? self::normalizeClientIp($network) : $network);
+            if (strlen($ipBytes) !== strlen($networkBytes)) {
+                continue;
+            }
+            if (strlen($networkBytes) === 4 && $prefix !== null && check_ip($prefix) && check_mask($prefix)) {
+                $prefix = (string) mask2prefix($prefix);
+            }
+            $bits = strlen($networkBytes) * 8;
+            if ($prefix !== null && (!preg_match('/^[0-9]+$/D', $prefix) || (int) $prefix < 1 || (int) $prefix > $bits)) {
+                continue;
+            }
+            $prefix = $prefix === null ? $bits : (int) $prefix;
+            $bytes = intdiv($prefix, 8);
+            $remaining = $prefix % 8;
+            if (substr($ipBytes, 0, $bytes) === substr($networkBytes, 0, $bytes)
+                && (!$remaining || ((ord($ipBytes[$bytes]) ^ ord($networkBytes[$bytes])) >> (8 - $remaining)) === 0)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function docEntityCount($entities)
     {
         return substr_count(sprintf("%b", $entities), '1');

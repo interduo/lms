@@ -54,6 +54,8 @@ class Session
     private $authcoderequired = '';
     private $authcode = null;
     private $phoneNumbers = array();
+    private $restoreFailure = null;
+    private $restoreCustomerId = null;
 
     public function __construct(&$DB, $timeout = 600)
     {
@@ -381,6 +383,8 @@ class Session
                                     die(json_encode(array(
                                         'info' => trans('Your one-time password has been sent via SMS to your phone number $a.', $maskedPhoneNumber),
                                     )));
+                                } else {
+                                    $this->logLogin('Authentication code request denied', $this->id);
                                 }
                             }
                             break;
@@ -396,7 +400,7 @@ class Session
                     $this->remove('session_authcoderequired');
                     $this->remove('session_id');
                 } else {
-                    writesyslog('Login attempt (using authentication code) by customer ID: ' . $this->id, LOG_INFO);
+                    $this->logLogin('Login attempt (using authentication code)', $this->id, LOG_INFO);
 
                     $authinfo = $this->GetCustomerAuthInfo($this->id);
                     $authcode = $loginform['authcode'];
@@ -424,7 +428,7 @@ class Session
                         $authinfo['enabled'] = 3;
                         $this->SetCustomerAuthInfo($authinfo);
 
-                        writesyslog('Customer with ID: ' . $this->id . ' (using authentication code) logged in.', LOG_INFO);
+                        $this->logLogin('Logged in (using authentication code).', $this->id, LOG_INFO);
 
                         $this->remove('session_authcode');
                         $this->remove('session_authcode_dt');
@@ -432,7 +436,7 @@ class Session
                         $this->save('session_authcode_attempts', min($attempts + 1, 5));
                         $this->error = trans('Incorrect one-time password!');
 
-                        writesyslog('Bad authentication code for customer with ID: ' . $this->id, LOG_WARNING);
+                        $this->logLogin('Bad authentication code', $this->id);
                     }
                 }
             } elseif (isset($loginform['login'])) {
@@ -471,6 +475,7 @@ class Session
                                         if (empty($this->error)) {
                                             $this->error = trans('Access denied!');
                                         }
+                                        $this->logLogin('Login denied due to customer session mismatch', $authdata['id']);
                                         return;
                                     }
                                 }
@@ -498,9 +503,11 @@ class Session
                                             $sms_service = ConfigHelper::getConfig('sms.service', '', true);
                                             if (empty($sms_service)) {
                                                 $this->error = trans('SMS sending service is not configured!');
+                                                $this->logLogin('Login denied: SMS service not configured', $this->id);
                                             } else {
                                                 if (empty($authinfo['phones'])) {
                                                     $this->error = trans('You dont\'t have any phone numbers assigned to your account!');
+                                                    $this->logLogin('Login denied: no SMS phone number', $this->id);
                                                 } else {
                                                     if (time() - $session_authcode_dt < 180) {
                                                         $this->error = trans('Your one-time password has already been sent via SMS to your phone number within the last 3 minutes.');
@@ -552,7 +559,7 @@ class Session
                                     $authinfo['enabled'] = 3;
                                     $this->SetCustomerAuthInfo($authinfo);
 
-                                    writesyslog('Customer with ID: ' . $this->id . ' logged in.', LOG_INFO);
+                                    $this->logLogin('Logged in.', $this->id, LOG_INFO);
                                 }
                             }
                         } elseif (empty($this->error)) {
@@ -580,13 +587,15 @@ class Session
 
                             $this->SetCustomerAuthInfo($authinfo);
 
-                            writesyslog('Bad password for customer ID: ' . $authdata['id'], LOG_WARNING);
+                            $this->logLogin('Bad password', $authdata['id']);
+                        } else {
+                            $this->logLogin('Login denied', $authdata['id']);
                         }
                     }
                 } else {
                     $this->islogged = false;
 
-                    writesyslog('Customer with login: ' . $this->login . ' access denied.', LOG_INFO);
+                    $this->logLogin('Customer login access denied', null, LOG_INFO);
 
                     if (empty($this->error)) {
                         $this->error = trans('Access denied!');
@@ -596,12 +605,15 @@ class Session
         }
 
         if (($this->login || !isset($loginform)) && empty($this->authcoderequired) && isset($_COOKIE['USID'])) {
-            if (!isset($this->_vdata['REMOTE_ADDR']) || $this->_vdata['REMOTE_ADDR'] != $this->ip) {
+            if ($this->restoreFailure !== null) {
                 $this->islogged = false;
-                writesyslog(
-                    "Session ip address does not match to web browser ip address. Customer ID: " . $this->login,
-                    LOG_WARNING
-                );
+                if ($this->restoreFailure == 'vdata') {
+                    $this->logLogin('Session IP address or browser changed', $this->restoreCustomerId);
+                } elseif ($this->restoreFailure == 'expired') {
+                    $this->logLogin('Session expired', $this->restoreCustomerId, LOG_INFO);
+                } else {
+                    $this->logLogin('Session expired or not found', null, LOG_INFO);
+                }
                 $this->LogOut();
 
                 return;
@@ -612,6 +624,14 @@ class Session
         }
 
         $this->save('session_authcoderequired', $this->authcoderequired);
+    }
+
+    private function logLogin(string $message, ?int $customerId = null, int $level = LOG_WARNING): void
+    {
+        if (!empty($customerId)) {
+            $message = 'Customer ID ' . $customerId . ': ' . lcfirst($message);
+        }
+        writesyslog($message . ' client_ip=' . (Utils::getClientIp() ?: 'unknown'), $level);
     }
 
     public function getPostToken()
@@ -764,6 +784,10 @@ class Session
 
         if ($row && serialize($vdata) == $row['vdata']) {
             if (($row['mtime'] < $now - $this->timeout) && ($row['atime'] < $now - $this->timeout)) {
+                $this->restoreFailure = 'expired';
+                if (!empty($row['customerid'])) {
+                    $this->restoreCustomerId = intval($row['customerid']);
+                }
                 $this->_destroySession();
             } else {
                 $this->db->Execute('UPDATE up_sessions SET atime = ? WHERE id = ?', array($now, $this->SID));
@@ -773,7 +797,13 @@ class Session
                 $this->atime = $now;
             }
         } elseif ($row) {
+            $this->restoreFailure = 'vdata';
+            if (!empty($row['customerid'])) {
+                $this->restoreCustomerId = intval($row['customerid']);
+            }
             $this->_destroySession();
+        } else {
+            $this->restoreFailure = 'missing';
         }
     }
 
