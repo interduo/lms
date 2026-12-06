@@ -51,6 +51,18 @@ $submenu['rights'] =
         'tip' => trans('Customers\' rights'),
         'prio' => 20,
     );
+$submenu['loginhistory'] = [
+    'name' => trans('Login history'),
+    'link' => '?m=userpanel&f=loginhistory',
+    'tip' => trans('Customers\' login history'),
+    'prio' => 30,
+];
+$submenu['sessions'] = [
+    'name' => trans('Active sessions'),
+    'link' => '?m=userpanel&f=sessions',
+    'tip' => trans('Active customer sessions'),
+    'prio' => 40,
+];
 
 // *** HERE ADD YOUR OWN SUBMENU ***
 

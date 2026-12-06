@@ -157,3 +157,15 @@ $_LANG['Information'] = 'Informacja';
 
 $_LANG['SMS sending service is not configured!'] = 'Usługa wysyłki SMS-ów nie jest skonfigurowana!';
 $_LANG['You dont\'t have any phone numbers assigned to your account!'] = 'Nie masz przypisanych żadnych numerów telefonów do swojego konta!';
+
+$_LANG['Login history'] = 'Historia logowań';
+$_LANG['Active sessions'] = 'Aktywne sesje';
+$_LANG['User agent:'] = 'Przeglądarka:';
+$_LANG['Login date:'] = 'Data logowania:';
+$_LANG['Last activity:'] = 'Ostatnia aktywność:';
+$_LANG['No records found.'] = 'Brak wpisów.';
+$_LANG['No active sessions.'] = 'Brak aktywnych sesji.';
+$_LANG['Terminate session'] = 'Zakończ sesję';
+$_LANG['Are you sure, you want to terminate this session?'] = 'Czy na pewno chcesz zakończyć tę sesję?';
+$_LANG['Customers\' login history'] = 'Historia logowań klientów';
+$_LANG['Active customer sessions'] = 'Aktywne sesje klientów';

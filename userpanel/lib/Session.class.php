@@ -384,7 +384,7 @@ class Session
                                         'info' => trans('Your one-time password has been sent via SMS to your phone number $a.', $maskedPhoneNumber),
                                     )));
                                 } else {
-                                    $this->logLogin('Authentication code request denied', $this->id);
+                                    $this->logLogin('Authentication code request denied', $this->id, LOG_WARNING, USERPANEL_LOGIN_DENIED);
                                 }
                             }
                             break;
@@ -428,7 +428,7 @@ class Session
                         $authinfo['enabled'] = 3;
                         $this->SetCustomerAuthInfo($authinfo);
 
-                        $this->logLogin('Logged in (using authentication code).', $this->id, LOG_INFO);
+                        $this->logLogin('Logged in (using authentication code).', $this->id, LOG_INFO, USERPANEL_LOGIN_SUCCESS);
 
                         $this->remove('session_authcode');
                         $this->remove('session_authcode_dt');
@@ -436,7 +436,7 @@ class Session
                         $this->save('session_authcode_attempts', min($attempts + 1, 5));
                         $this->error = trans('Incorrect one-time password!');
 
-                        $this->logLogin('Bad authentication code', $this->id);
+                        $this->logLogin('Bad authentication code', $this->id, LOG_WARNING, USERPANEL_LOGIN_BAD_AUTHCODE);
                     }
                 }
             } elseif (isset($loginform['login'])) {
@@ -460,7 +460,7 @@ class Session
                         && time() - $authinfo['failedlogindate'] < 600) {
                         $authdata['passwd'] = null;
                         $this->error = trans('Access is temporarily blocked. Please try again in 10 minutes.');
-                        $this->logLogin('Login denied (temporarily blocked)', $authdata['id']);
+                        $this->logLogin('Login denied (temporarily blocked)', $authdata['id'], LOG_WARNING, USERPANEL_LOGIN_BLOCKED);
                     } else {
                         if ($authdata['passwd'] != null) {
                             $this->islogged = true;
@@ -476,7 +476,7 @@ class Session
                                         if (empty($this->error)) {
                                             $this->error = trans('Access denied!');
                                         }
-                                        $this->logLogin('Login denied due to customer session mismatch', $authdata['id']);
+                                        $this->logLogin('Login denied due to customer session mismatch', $authdata['id'], LOG_WARNING, USERPANEL_LOGIN_DENIED);
                                         return;
                                     }
                                 }
@@ -504,11 +504,11 @@ class Session
                                             $sms_service = ConfigHelper::getConfig('sms.service', '', true);
                                             if (empty($sms_service)) {
                                                 $this->error = trans('SMS sending service is not configured!');
-                                                $this->logLogin('Login denied: SMS service not configured', $this->id);
+                                                $this->logLogin('Login denied: SMS service not configured', $this->id, LOG_WARNING, USERPANEL_LOGIN_DENIED);
                                             } else {
                                                 if (empty($authinfo['phones'])) {
                                                     $this->error = trans('You dont\'t have any phone numbers assigned to your account!');
-                                                    $this->logLogin('Login denied: no SMS phone number', $this->id);
+                                                    $this->logLogin('Login denied: no SMS phone number', $this->id, LOG_WARNING, USERPANEL_LOGIN_DENIED);
                                                 } else {
                                                     if (time() - $session_authcode_dt < 180) {
                                                         $this->error = trans('Your one-time password has already been sent via SMS to your phone number within the last 3 minutes.');
@@ -560,7 +560,7 @@ class Session
                                     $authinfo['enabled'] = 3;
                                     $this->SetCustomerAuthInfo($authinfo);
 
-                                    $this->logLogin('Logged in.', $this->id, LOG_INFO);
+                                    $this->logLogin('Logged in.', $this->id, LOG_INFO, USERPANEL_LOGIN_SUCCESS);
                                 }
                             }
                         } elseif (empty($this->error)) {
@@ -588,15 +588,15 @@ class Session
 
                             $this->SetCustomerAuthInfo($authinfo);
 
-                            $this->logLogin('Bad password', $authdata['id']);
+                            $this->logLogin('Bad password', $authdata['id'], LOG_WARNING, USERPANEL_LOGIN_BAD_PASSWORD);
                         } else {
-                            $this->logLogin('Login denied', $authdata['id']);
+                            $this->logLogin('Login denied', $authdata['id'], LOG_WARNING, USERPANEL_LOGIN_DENIED);
                         }
                     }
                 } else {
                     $this->islogged = false;
 
-                    $this->logLogin('Customer login access denied', null, LOG_INFO);
+                    $this->logLogin('Customer login access denied', null, LOG_INFO, USERPANEL_LOGIN_UNKNOWN);
 
                     if (empty($this->error)) {
                         $this->error = trans('Access denied!');
@@ -627,8 +627,21 @@ class Session
         $this->save('session_authcoderequired', $this->authcoderequired);
     }
 
-    private function logLogin(string $message, ?int $customerId = null, int $level = LOG_WARNING): void
+    private function logLogin(string $message, ?int $customerId = null, int $level = LOG_WARNING, ?int $historyResult = null): void
     {
+        if (isset($historyResult)) {
+            $this->db->Execute(
+                'INSERT INTO up_login_history (customerid, login, ip, useragent, result, dt) VALUES (?, ?, ?, ?, ?, ?NOW?)',
+                [
+                    empty($customerId) ? null : $customerId,
+                    mb_substr((string) $this->login, 0, 255),
+                    Utils::getClientIp(),
+                    mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255),
+                    $historyResult,
+                ]
+            );
+        }
+
         if (!empty($customerId)) {
             $message = 'Customer ID ' . $customerId . ': ' . lcfirst($message);
         }
@@ -703,6 +716,11 @@ class Session
     {
         // deleting sessions with timeout exceeded
         $this->db->Execute('DELETE FROM up_sessions WHERE atime < ?NOW? - ? AND mtime < ?NOW? - ?', array($this->timeout, $this->timeout));
+
+        $loginHistoryDays = intval(ConfigHelper::getConfig('userpanel.login_history_days', 365));
+        if ($loginHistoryDays > 0) {
+            $this->db->Execute('DELETE FROM up_login_history WHERE dt < ?NOW? - ?', [$loginHistoryDays * 86400]);
+        }
 
         return true;
     }

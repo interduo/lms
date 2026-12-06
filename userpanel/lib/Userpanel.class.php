@@ -183,4 +183,85 @@ class USERPANEL
             }
         );
     }
+
+    public function GetLoginHistory(array $params)
+    {
+        $where = [];
+        $args = [];
+        if (!empty($params['customerid'])) {
+            $where[] = 'h.customerid = ?';
+            $args[] = intval($params['customerid']);
+        }
+        if (!empty($params['result'])) {
+            $where[] = 'h.result = ?';
+            $args[] = intval($params['result']);
+        }
+        if (!empty($params['ip'])) {
+            $where[] = 'h.ip ?LIKE? ' . $this->DB->Escape('%' . $params['ip'] . '%');
+        }
+        if (!empty($params['login'])) {
+            $where[] = 'h.login ?LIKE? ' . $this->DB->Escape('%' . $params['login'] . '%');
+        }
+        if (!empty($params['datefrom'])) {
+            $where[] = 'h.dt >= ?';
+            $args[] = intval($params['datefrom']);
+        }
+        if (!empty($params['dateto'])) {
+            $where[] = 'h.dt < ?';
+            $args[] = intval($params['dateto']);
+        }
+        $where = empty($where) ? '' : ' WHERE ' . implode(' AND ', $where);
+
+        if (!empty($params['count'])) {
+            return intval($this->DB->GetOne('SELECT COUNT(*) FROM up_login_history h' . $where, $args));
+        }
+
+        $sql = 'SELECT h.*, ' . $this->DB->Concat('c.lastname', "' '", 'c.name') . ' AS customername
+            FROM up_login_history h
+            LEFT JOIN customers c ON c.id = h.customerid'
+            . $where
+            . ' ORDER BY h.dt DESC, h.id DESC';
+        if (isset($params['limit'])) {
+            $sql .= ' LIMIT ' . intval($params['limit']);
+            if (!empty($params['offset'])) {
+                $sql .= ' OFFSET ' . intval($params['offset']);
+            }
+        }
+
+        return $this->DB->GetAll($sql, $args);
+    }
+
+    public function GetSessions()
+    {
+        $timeout = intval(ConfigHelper::getConfig('userpanel.timeout', 600)) ?: 600;
+        $sessions = $this->DB->GetAll(
+            'SELECT s.id, s.customerid, s.ctime, s.mtime, s.atime, s.vdata, '
+            . $this->DB->Concat('c.lastname', "' '", 'c.name') . ' AS customername
+            FROM up_sessions s
+            LEFT JOIN customers c ON c.id = s.customerid
+            WHERE s.atime >= ?NOW? - ? OR s.mtime >= ?NOW? - ?
+            ORDER BY s.atime DESC',
+            [$timeout, $timeout]
+        );
+        if (!empty($sessions)) {
+            foreach ($sessions as &$session) {
+                $vdata = unserialize($session['vdata'], ['allowed_classes' => false]);
+                $session['ip'] = $vdata['REMOTE_ADDR'] ?? '';
+                $session['forwardedfor'] = $vdata['HTTP_X_FORWARDED_FOR'] ?? '';
+                $session['useragent'] = $vdata['HTTP_USER_AGENT'] ?? '';
+                unset($session['vdata']);
+            }
+            unset($session);
+        }
+
+        return $sessions;
+    }
+
+    public function DeleteSession($id)
+    {
+        if (!preg_match('/^[0-9a-f]+$/', $id)) {
+            return;
+        }
+        $this->DB->Execute('DELETE FROM up_sessions WHERE id = ?', [$id]);
+    }
 }

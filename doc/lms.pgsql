@@ -3473,6 +3473,26 @@ CREATE TABLE up_sessions (
 );
 
 /* ---------------------------------------------------
+ Structure of table "up_login_history"
+------------------------------------------------------*/
+DROP SEQUENCE IF EXISTS up_login_history_id_seq;
+CREATE SEQUENCE up_login_history_id_seq;
+DROP TABLE IF EXISTS up_login_history CASCADE;
+CREATE TABLE up_login_history (
+	id integer DEFAULT nextval('up_login_history_id_seq'::text) NOT NULL,
+	customerid integer DEFAULT NULL
+		CONSTRAINT up_login_history_customerid_fkey REFERENCES customers (id) ON DELETE CASCADE ON UPDATE CASCADE,
+	login varchar(255) NOT NULL DEFAULT '',
+	ip varchar(46) NOT NULL DEFAULT '',
+	useragent varchar(255) NOT NULL DEFAULT '',
+	result smallint NOT NULL DEFAULT 0,
+	dt bigint NOT NULL DEFAULT 0,
+	PRIMARY KEY (id)
+);
+CREATE INDEX up_login_history_customerid_idx ON up_login_history (customerid);
+CREATE INDEX up_login_history_dt_idx ON up_login_history (dt);
+
+/* ---------------------------------------------------
  Functions and Views
 ------------------------------------------------------*/
 CREATE OR REPLACE FUNCTION lms_current_user() RETURNS integer AS '
@@ -5033,6 +5053,6 @@ INSERT INTO netdevicemodels (name, alternative_name, netdeviceproducerid) VALUES
 ('XR7', 'XR7 MINI PCI PCBA', 2),
 ('XR9', 'MINI PCI 600MW 900MHZ', 2);
 
-INSERT INTO dbinfo (keytype, keyvalue) VALUES ('dbversion', '2026120101');
+INSERT INTO dbinfo (keytype, keyvalue) VALUES ('dbversion', '2026120600');
 
 COMMIT;

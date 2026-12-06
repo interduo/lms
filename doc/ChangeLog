@@ -1338,6 +1338,8 @@ version 28-git (????-??-??):
   - enhancement: 'tickets' resource type in bin/lms-cleanup.php permanently removes
     resolved tickets older than --time-limit (by resolvetime), including attachment files [interduo]
   - enhancement: invoice list can be filtered by value from and value to; equal bounds match that exact value [interduo]
+  - enhancement: userpanel login history and active customer sessions list with session termination
+    in userpanel configuration; 'userpanel.login_history_days' (default 365, 0 - keep forever) [interduo]
 
 version 27.0 (2021-08-20):
 

@@ -483,3 +483,96 @@ function module_save_module_order()
     echo json_encode(array('result' => 'OK'));
     die;
 }
+
+function module_loginhistory()
+{
+    global $SMARTY, $SESSION, $USERPANEL, $layout, $USERPANEL_LOGIN_RESULTS;
+
+    if (!ConfigHelper::checkPrivilege('userpanel_management')) {
+        access_denied();
+    }
+
+    $layout['pagetitle'] = trans('Login history');
+
+    $filter = [];
+    if (isset($_POST['filter'])) {
+        $filter = $_POST['filter'];
+        $filter['datefrom'] = empty($filter['datefrom']) ? 0 : intval(date_to_timestamp($filter['datefrom']));
+        $filter['dateto'] = empty($filter['dateto']) ? 0 : intval(date_to_timestamp($filter['dateto']));
+    } else {
+        $SESSION->restore('uplhfilter', $filter);
+        if (!is_array($filter)) {
+            $filter = [];
+        }
+    }
+    if (isset($_GET['cid'])) {
+        $filter = ['customerid' => $_GET['cid']];
+    }
+    $result = empty($filter['result']) ? 0 : intval($filter['result']);
+    $filter = [
+        'customerid' => empty($filter['customerid']) ? 0 : intval($filter['customerid']),
+        'result' => isset($USERPANEL_LOGIN_RESULTS[$result]) ? $result : 0,
+        'ip' => isset($filter['ip']) ? trim($filter['ip']) : '',
+        'login' => isset($filter['login']) ? trim($filter['login']) : '',
+        'datefrom' => empty($filter['datefrom']) ? 0 : intval($filter['datefrom']),
+        'dateto' => empty($filter['dateto']) ? 0 : intval($filter['dateto']),
+    ];
+    $SESSION->save('uplhfilter', $filter);
+
+    $args = $filter;
+    if ($args['dateto']) {
+        $args['dateto'] = strtotime('tomorrow', $args['dateto']);
+    }
+
+    $args['count'] = true;
+    $total = $USERPANEL->GetLoginHistory($args);
+
+    $limit = intval(ConfigHelper::getConfig('userpanel.login_history_pagelimit', 100));
+    if ($limit <= 0) {
+        $limit = 100;
+    }
+    $page = max(1, intval($_GET['page'] ?? 1));
+
+    $args['count'] = false;
+    $args['limit'] = $limit;
+    $args['offset'] = ($page - 1) * $limit;
+    $history = $USERPANEL->GetLoginHistory($args);
+
+    $SMARTY->assign('filter', $filter);
+    $SMARTY->assign('history', $history);
+    $SMARTY->assign('pagination', LMSPaginationFactory::getPagination(
+        $page,
+        $total,
+        $limit,
+        ConfigHelper::checkConfig('phpui.short_pagescroller')
+    ));
+    $SMARTY->display('file:' . USERPANEL_DIR . DIRECTORY_SEPARATOR . 'templates' . DIRECTORY_SEPARATOR . 'setup_loginhistory.html');
+}
+
+function module_sessions()
+{
+    global $SMARTY, $USERPANEL, $layout;
+
+    if (!ConfigHelper::checkPrivilege('userpanel_management')) {
+        access_denied();
+    }
+
+    $layout['pagetitle'] = trans('Active sessions');
+    $SMARTY->assign('sessions', $USERPANEL->GetSessions());
+    $SMARTY->display('file:' . USERPANEL_DIR . DIRECTORY_SEPARATOR . 'templates' . DIRECTORY_SEPARATOR . 'setup_sessions.html');
+}
+
+function module_session_delete()
+{
+    global $SESSION, $USERPANEL;
+
+    if (!ConfigHelper::checkPrivilege('userpanel_management')) {
+        access_denied();
+    }
+
+    if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['id'])) {
+        $USERPANEL->DeleteSession($_POST['id']);
+    }
+
+    $SESSION->redirect('?m=userpanel&f=sessions');
+}

@@ -6518,3 +6518,10 @@ $_LANG['Receipt date source'] = 'Źródło daty dokumentu kasowego';
 $_LANG['current date'] = 'data bieżąca';
 $_LANG['cash import date'] = 'data zaimportowanej płatności';
 $_LANG['cash import operation date'] = 'data operacji zaimportowanej płatności';
+
+$_LANG['<!userpanel-login>success'] = 'sukces';
+$_LANG['<!userpanel-login>bad password'] = 'błędne hasło';
+$_LANG['<!userpanel-login>unknown login'] = 'nieznany login';
+$_LANG['<!userpanel-login>temporarily blocked'] = 'tymczasowo zablokowany';
+$_LANG['<!userpanel-login>denied'] = 'odmowa';
+$_LANG['<!userpanel-login>bad one-time password'] = 'błędne hasło jednorazowe';

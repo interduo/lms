@@ -1,0 +1,92 @@
+{extends file="layout.html"}
+{block name=title}LMS: {$layout.pagetitle|striphtml}{/block}
+{block name=module_content}
+<h1>{$layout.pagetitle}</h1>
+<table class="lmsbox lms-ui-background-cycle">
+	<thead>
+	<tr>
+		<td colspan="6">
+			<form method="post" name="loginhistory" id="loginhistory" action="?m=userpanel&f=loginhistory">
+				<div class="lms-ui-filter-container">
+					<div class="lms-ui-filter-definition">
+						<label>
+							{trans("Customer ID:")}
+							<input type="text" name="filter[customerid]" size="8" value="{if $filter.customerid}{$filter.customerid}{/if}">
+						</label>
+						<label>
+							{trans("Login:")}
+							<input type="text" name="filter[login]" size="15" value="{$filter.login|escape}">
+						</label>
+						<label>
+							{trans("IP address:")}
+							<input type="text" name="filter[ip]" size="15" value="{$filter.ip|escape}">
+						</label>
+						<label>
+							{trans("Result:")}
+							<select name="filter[result]">
+								<option value="0">{trans("— all —")}</option>
+								{foreach $_USERPANEL_LOGIN_RESULTS as $resultid => $resultlabel}
+								<option value="{$resultid}"{if $filter.result == $resultid} selected{/if}>{$resultlabel}</option>
+								{/foreach}
+							</select>
+						</label>
+						<span class="lms-ui-date-period-container">
+							{date_period_preset from="[name=\"filter[datefrom]\"][form=\"loginhistory\"]" to="[name=\"filter[dateto]\"][form=\"loginhistory\"]"}
+							<span>{trans("from")}</span>
+							<input type="text" name="filter[datefrom]" size="10" maxlength="10"
+								value="{if $filter.datefrom}{$filter.datefrom|date_format:"Y/m/d"}{/if}"
+								{tip class="lms-ui-date" text="Enter date in YYYY/MM/DD format (empty field means no limit) or click to choose it from calendar"}>
+							<span>{trans("to")}</span>
+							<input type="text" name="filter[dateto]" size="10" maxlength="10"
+								value="{if $filter.dateto}{$filter.dateto|date_format:"Y/m/d"}{/if}"
+								{tip class="lms-ui-date" text="Enter date in YYYY/MM/DD format (empty field means no limit) or click to choose it from calendar"}>
+						</span>
+						{button type="submit" label="Filter"}
+					</div>
+				</div>
+			</form>
+		</td>
+	</tr>
+	<tr>
+		<td class="bold nobr">{trans("Date:")}</td>
+		<td class="bold nobr">{trans("Customer:")}</td>
+		<td class="bold nobr">{trans("Login:")}</td>
+		<td class="bold nobr">{trans("IP address:")}</td>
+		<td class="bold nobr">{trans("Result:")}</td>
+		<td class="bold">{trans("User agent:")}</td>
+	</tr>
+	</thead>
+	<tbody>
+	{foreach $history as $entry}
+	<tr class="highlight">
+		<td class="nobr">{$entry.dt|date_format:"Y/m/d H:i:s"}</td>
+		<td class="nobr">
+			{if $entry.customerid}
+				<a href="?m=customerinfo&id={$entry.customerid}">{$entry.customername|escape} ({$entry.customerid})</a>
+			{else}
+				-
+			{/if}
+		</td>
+		<td class="nobr">{$entry.login|escape}</td>
+		<td class="nobr">{$entry.ip|escape}</td>
+		<td class="nobr{if $entry.result != $smarty.const.USERPANEL_LOGIN_SUCCESS} alert{/if}">{$_USERPANEL_LOGIN_RESULTS[$entry.result]|default:$entry.result}</td>
+		<td>{$entry.useragent|escape}</td>
+	</tr>
+	{foreachelse}
+	<tr>
+		<td colspan="6" class="empty-table">{trans("No records found.")}</td>
+	</tr>
+	{/foreach}
+	</tbody>
+	{if $pagination->getTotal()}
+	<tfoot>
+	<tr>
+		<td colspan="6" class="lms-ui-pagination">
+			{$layout.module = "userpanel&f=loginhistory"}
+			{include file="pagination.html" form="loginhistory"}
+		</td>
+	</tr>
+	</tfoot>
+	{/if}
+</table>
+{/block}

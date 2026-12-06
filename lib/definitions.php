@@ -1852,6 +1852,22 @@ $USERPANEL_REMINDER_TYPES = array(
     ),
 );
 
+const USERPANEL_LOGIN_SUCCESS = 1,
+    USERPANEL_LOGIN_BAD_PASSWORD = 2,
+    USERPANEL_LOGIN_UNKNOWN = 3,
+    USERPANEL_LOGIN_BLOCKED = 4,
+    USERPANEL_LOGIN_DENIED = 5,
+    USERPANEL_LOGIN_BAD_AUTHCODE = 6;
+
+$USERPANEL_LOGIN_RESULTS = [
+    USERPANEL_LOGIN_SUCCESS => trans('<!userpanel-login>success'),
+    USERPANEL_LOGIN_BAD_PASSWORD => trans('<!userpanel-login>bad password'),
+    USERPANEL_LOGIN_UNKNOWN => trans('<!userpanel-login>unknown login'),
+    USERPANEL_LOGIN_BLOCKED => trans('<!userpanel-login>temporarily blocked'),
+    USERPANEL_LOGIN_DENIED => trans('<!userpanel-login>denied'),
+    USERPANEL_LOGIN_BAD_AUTHCODE => trans('<!userpanel-login>bad one-time password'),
+];
+
 const EVENT_OTHER = 1,
     EVENT_NETWORK = 2,
     EVENT_SERVICE = 3,
@@ -2175,6 +2191,7 @@ if (isset($SMARTY)) {
             '_NETELEMENTOWNERSHIPS' => $NETELEMENTOWNERSHIPS,
             '_USERPANEL_AUTH_TYPES' => $USERPANEL_AUTH_TYPES,
             '_USERPANEL_REMINDER_TYPES' => $USERPANEL_REMINDER_TYPES,
+            '_USERPANEL_LOGIN_RESULTS' => $USERPANEL_LOGIN_RESULTS,
             '_SESSIONTYPES' => $SESSIONTYPES,
             '_EXISTINGASSIGNMENTS' => $EXISTINGASSIGNMENTS,
             '_CURRENCIES' => $CURRENCIES,

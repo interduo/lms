@@ -1,0 +1,54 @@
+{extends file="layout.html"}
+{block name=title}LMS: {$layout.pagetitle|striphtml}{/block}
+{block name=module_content}
+<h1>{$layout.pagetitle}</h1>
+<table class="lmsbox lms-ui-background-cycle">
+	<thead>
+	<tr>
+		<td class="bold nobr">{trans("Customer:")}</td>
+		<td class="bold nobr">{trans("IP address:")}</td>
+		<td class="bold nobr">{trans("Login date:")}</td>
+		<td class="bold nobr">{trans("Last activity:")}</td>
+		<td class="bold">{trans("User agent:")}</td>
+		<td></td>
+	</tr>
+	</thead>
+	<tbody>
+	{foreach $sessions as $session}
+	<tr class="highlight">
+		<td class="nobr">
+			<a href="?m=customerinfo&id={$session.customerid}">{$session.customername|escape} ({$session.customerid})</a>
+		</td>
+		<td class="nobr">
+			{$session.ip|escape}
+			{if $session.forwardedfor}
+				({$session.forwardedfor|escape})
+			{/if}
+		</td>
+		<td class="nobr">{$session.ctime|date_format:"Y/m/d H:i:s"}</td>
+		<td class="nobr">{if $session.atime > $session.mtime}{$session.atime|date_format:"Y/m/d H:i:s"}{else}{$session.mtime|date_format:"Y/m/d H:i:s"}{/if}</td>
+		<td>{$session.useragent|escape}</td>
+		<td class="text-right nobr">
+			<form method="post" action="?m=userpanel&f=session_delete">
+				<input type="hidden" name="id" value="{$session.id|escape}">
+				{button type="submit" icon="delete" class="terminate-session" tip="Terminate session"}
+			</form>
+		</td>
+	</tr>
+	{foreachelse}
+	<tr>
+		<td colspan="6" class="empty-table">{trans("No active sessions.")}</td>
+	</tr>
+	{/foreach}
+	</tbody>
+</table>
+<script>
+	$('.terminate-session').click(function() {
+		var form = $(this).closest('form');
+		confirmDialog($t("Are you sure, you want to terminate this session?"), this).done(function() {
+			form.submit();
+		});
+		return false;
+	});
+</script>
+{/block}
