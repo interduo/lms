@@ -117,88 +117,119 @@ function shiftEventEndDate(int $date, array $event): int
     return $calendar->setTimestamp($date)->add($start->diff($end))->getTimestamp();
 }
 
-$today = strtotime('today');
-
-// The CLI has no logged-in user. Select tickets without the web queue permission filters.
-$ticketIds = $DB->GetCol(
-    'SELECT id FROM rttickets WHERE deleted = 0 AND periodicity > 0 AND state <> ? ORDER BY createtime DESC',
-    [RT_RESOLVED]
-);
-
-foreach ($ticketIds ?: [] as $ticketId) {
-    $ticket = $LMS->GetTicketContents($ticketId);
-    if (empty($ticket)) {
-        continue;
+$releaseLock = null;
+if ($scheduleTickets) {
+    // Use a session lock: EventAdd() opens and commits its own transaction.
+    if ($DB->GetDbType() == LMSDB::POSTGRESQL) {
+        $acquireLock = 'SELECT CASE WHEN pg_try_advisory_lock(5000531, 2491) THEN 1 ELSE 0 END';
+        $releaseLock = 'SELECT pg_advisory_unlock(5000531, 2491)';
+    } else {
+        $lockName = "CONCAT('lms:ticket-scheduler:', MD5(DATABASE()))";
+        $acquireLock = 'SELECT GET_LOCK(' . $lockName . ', 0)';
+        $releaseLock = 'SELECT RELEASE_LOCK(' . $lockName . ')';
     }
-    $ticketEvents = $LMS->GetEventsByTicketId($ticket['ticketid']) ?: [];
-    $firstEvent = null;
-    $lastEvent = null;
-    foreach ($ticketEvents as $event) {
-        if ($firstEvent === null
-            || [$event['date'], $event['begintime'], $event['id']]
-                < [$firstEvent['date'], $firstEvent['begintime'], $firstEvent['id']]
-        ) {
-            $firstEvent = $event;
-        }
-        if ($lastEvent === null || [$event['date'], $event['id']] > [$lastEvent['date'], $lastEvent['id']]) {
-            $lastEvent = $event;
-        }
+
+    $locked = $DB->GetOne($acquireLock);
+    if ($locked === null || $locked === false) {
+        fwrite(STDERR, "Cannot acquire the periodic ticket scheduler lock.\n");
+        exit(1);
     }
-    $anchor = $firstEvent ? (int) $firstEvent['date'] : strtotime('today', $ticket['createtime']);
-    $lastEvent = $lastEvent ?? [];
-    $lastDate = !empty($lastEvent['date']) ? (int) $lastEvent['date'] : null;
-
-    for ($a = ($ticket['openeventcount'] ?? 0); $a < $schedulePlanningForwardEvents; $a++) {
-        $date = isset($lastDate) ? nextOccurrence($anchor, (int) $ticket['periodicity'], $lastDate, $today)
-            : max($anchor, $today);
-        if (!isset($date)) {
-            break;
+    if ((int) $locked !== 1) {
+        if (!$quiet) {
+            echo "Another periodic ticket scheduler is already running.\n";
         }
-        $lastDate = $date;
+        exit(0);
+    }
+}
 
-        $eventExists = false;
-        foreach ($ticketEvents as $event) {
-            if ((int) $event['date'] === (int) $date) {
-                $eventExists = true;
-                break;
-            }
-        }
-        if ($eventExists) {
+try {
+    $today = strtotime('today');
+
+    // The CLI has no logged-in user. Select tickets without the web queue permission filters.
+    $ticketIds = $DB->GetCol(
+        'SELECT id FROM rttickets WHERE deleted = 0 AND periodicity > 0 AND state <> ? ORDER BY createtime DESC',
+        [RT_RESOLVED]
+    );
+
+    foreach ($ticketIds ?: [] as $ticketId) {
+        $ticket = $LMS->GetTicketContents($ticketId);
+        if (empty($ticket)) {
             continue;
         }
+        $ticketEvents = $LMS->GetEventsByTicketId($ticket['ticketid']) ?: [];
+        $firstEvent = null;
+        $lastEvent = null;
+        foreach ($ticketEvents as $event) {
+            if ($firstEvent === null
+                || [$event['date'], $event['begintime'], $event['id']]
+                    < [$firstEvent['date'], $firstEvent['begintime'], $firstEvent['id']]
+            ) {
+                $firstEvent = $event;
+            }
+            if ($lastEvent === null || [$event['date'], $event['id']] > [$lastEvent['date'], $lastEvent['id']]) {
+                $lastEvent = $event;
+            }
+        }
+        $anchor = $firstEvent ? (int) $firstEvent['date'] : strtotime('today', $ticket['createtime']);
+        $lastEvent = $lastEvent ?? [];
+        $lastDate = !empty($lastEvent['date']) ? (int) $lastEvent['date'] : null;
 
-        $params = [
-            'date' => $date,
-            'begintime' => $lastEvent['begintime'] ?? 0,
-            'endtime' => $lastEvent['endtime'] ?? 0,
-            'enddate' => shiftEventEndDate($date, $lastEvent),
-            'title' => $ticket['messages'][0]['subject'] ?? null,
-            'description' => $lastEvent['description'] ?? ($ticket['messages'][0]['body'] ?? null),
-            'note' => $lastEvent['note'] ?? null,
-            'userlist' => isset($ticket['owner']) ? [$ticket['owner']] : null,
-            'custid' => $ticket['customerid'] ?? null,
-            'address_id' => $ticket['address_id'] ?? null,
-            'ticketid' => $ticket['ticketid'],
-            'nodeid' => $ticket['nodeid'] ?? null,
-            'private' => $lastEvent['private'] ?? 0,
-            'type' => $lastEvent['type'] ?? EVENT_OTHER,
-            'loggedas' => $ticket['owner'] ?? $ticket['creatorid'],
-        ];
+        for ($a = ($ticket['openeventcount'] ?? 0); $a < $schedulePlanningForwardEvents; $a++) {
+            $date = isset($lastDate) ? nextOccurrence($anchor, (int) $ticket['periodicity'], $lastDate, $today)
+                : max($anchor, $today);
+            if (!isset($date)) {
+                break;
+            }
+            $lastDate = $date;
 
-        if (!$quiet) {
-            printf(
-                '%s ticket #%06d: %s %s' . PHP_EOL,
-                $scheduleTickets ? 'Creating event for' : '[dry-run] Would create event for',
-                $ticket['ticketid'],
-                date('Y/m/d', $date),
-                $params['title']
-            );
+            $eventExists = false;
+            foreach ($ticketEvents as $event) {
+                if ((int) $event['date'] === (int) $date) {
+                    $eventExists = true;
+                    break;
+                }
+            }
+            if ($eventExists) {
+                continue;
+            }
+
+            $params = [
+                'date' => $date,
+                'begintime' => $lastEvent['begintime'] ?? 0,
+                'endtime' => $lastEvent['endtime'] ?? 0,
+                'enddate' => shiftEventEndDate($date, $lastEvent),
+                'title' => $ticket['messages'][0]['subject'] ?? null,
+                'description' => $lastEvent['description'] ?? ($ticket['messages'][0]['body'] ?? null),
+                'note' => $lastEvent['note'] ?? null,
+                'userlist' => isset($ticket['owner']) ? [$ticket['owner']] : null,
+                'custid' => $ticket['customerid'] ?? null,
+                'address_id' => $ticket['address_id'] ?? null,
+                'ticketid' => $ticket['ticketid'],
+                'nodeid' => $ticket['nodeid'] ?? null,
+                'private' => $lastEvent['private'] ?? 0,
+                'type' => $lastEvent['type'] ?? EVENT_OTHER,
+                'loggedas' => $ticket['owner'] ?? $ticket['creatorid'],
+            ];
+
+            if (!$quiet) {
+                printf(
+                    '%s ticket #%06d: %s %s' . PHP_EOL,
+                    $scheduleTickets ? 'Creating event for' : '[dry-run] Would create event for',
+                    $ticket['ticketid'],
+                    date('Y/m/d', $date),
+                    $params['title']
+                );
+            }
+            if ($debug) {
+                echo print_r($params, true) . PHP_EOL;
+            }
+            if ($scheduleTickets) {
+                $LMS->EventAdd($params);
+            }
         }
-        if ($debug) {
-            echo print_r($params, true) . PHP_EOL;
-        }
-        if ($scheduleTickets) {
-            $LMS->EventAdd($params);
-        }
+    }
+} finally {
+    if ($releaseLock !== null) {
+        $DB->GetOne($releaseLock);
     }
 }
