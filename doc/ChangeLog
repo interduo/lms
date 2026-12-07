@@ -2,6 +2,7 @@ $Id$
 
 version 28-git (????-??-??):
 
+  - security: preserve whitespace in customer and user passwords [interduo]
   - bugfix: distinguish userpanel session restore failures in logs [interduo]
   - enhancement: log the trusted client IP (and the peer IP when it differs) on LMS
     and userpanel authentication events [interduo]
