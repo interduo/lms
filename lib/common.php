@@ -330,13 +330,35 @@ function isipin($ip, $net, $mask)
     }
 }
 
-function isipinstrict($ip, $net, $mask)
+function isipinstrict($ip, $net, $mask, bool $allowUnrestricted = true): bool
 {
-    if (ip_long($ip) >= ip_long(getnetaddr($net, $mask)) && ip_long($ip) <= ip_long(getbraddr($net, $mask))) {
-        return true;
-    } else {
+    if (!is_string($ip) || !is_string($net) || !filter_var($ip, FILTER_VALIDATE_IP)
+        || !filter_var($net, FILTER_VALIDATE_IP)) {
         return false;
     }
+
+    $ipBytes = inet_pton($ip);
+    $networkBytes = inet_pton($net);
+    if (strlen($ipBytes) !== strlen($networkBytes)) {
+        return false;
+    }
+
+    if (strlen($networkBytes) === 4 && is_string($mask) && check_ip($mask)) {
+        $mask = mask2prefix($mask);
+    }
+    $bits = strlen($networkBytes) * 8;
+    if ((!is_int($mask) && !is_string($mask)) || !preg_match('/^[0-9]+$/D', (string) $mask)
+        || (int) $mask > $bits) {
+        return false;
+    }
+    $prefix = (int) $mask;
+    if ($prefix === 0 && !$allowUnrestricted) {
+        return false;
+    }
+    $bytes = intdiv($prefix, 8);
+    $remaining = $prefix % 8;
+    return substr($ipBytes, 0, $bytes) === substr($networkBytes, 0, $bytes)
+        && (!$remaining || ((ord($ipBytes[$bytes]) ^ ord($networkBytes[$bytes])) >> (8 - $remaining)) === 0);
 }
 
 function getmicrotime()
