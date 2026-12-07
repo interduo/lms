@@ -2,6 +2,8 @@ $Id$
 
 version 28-git (????-??-??):
 
+  - enhancement: log the trusted client IP (and the peer IP when it differs) on LMS
+    and userpanel authentication events [interduo]
   - security: resolve the client IP via Utils::getClientIp() using only trusted proxies
     and fix isipinstrict() so IPv6 network membership is checked correctly [interduo]
   - security: client IP is taken from X-Forwarded-For only when REMOTE_ADDR is listed in new
