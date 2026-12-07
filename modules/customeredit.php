@@ -152,7 +152,7 @@ if (!isset($_POST['xjxfun'])) {
             }
 
             foreach ($customerdata as $key => $value) {
-                if ($key != 'uid' && $key != 'wysiwyg' && !in_array($key, $contacttypes)) {
+                if ($key != 'uid' && $key != 'wysiwyg' && $key != 'pin' && !in_array($key, $contacttypes)) {
                     $customerdata[$key] = trim_rec($value);
                 }
             }

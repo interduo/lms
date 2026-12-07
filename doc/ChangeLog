@@ -1340,6 +1340,7 @@ version 28-git (????-??-??):
   - enhancement: invoice list can be filtered by value from and value to; equal bounds match that exact value [interduo]
   - bugfix/security: fixed checking if current given ip address belongs to specified prefix list
     (both IPv4 and IPv6 protocols are supported) [chilan]
+  - security: preserve whitespace in customer and user passwords [interduo]
   - bugfix: distinguish userpanel session restore failures in logs [interduo]
   - enhancement: log the trusted client IP (and the peer IP when it differs) on LMS
     and userpanel authentication events [interduo]
