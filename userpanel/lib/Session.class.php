@@ -55,6 +55,8 @@ class Session
     private $authcoderequired = '';
     private $authcode = null;
     private $phoneNumbers = array();
+    private $restoreFailure = null;
+    private $restoreCustomerId = null;
 
     public function __construct(&$DB, $timeout = 600)
     {
@@ -606,12 +608,15 @@ class Session
         }
 
         if (($this->login || !isset($loginform)) && empty($this->authcoderequired) && isset($_COOKIE['USID'])) {
-            if (!isset($this->_vdata['REMOTE_ADDR']) || $this->_vdata['REMOTE_ADDR'] != $this->peerIp) {
+            if ($this->restoreFailure !== null) {
                 $this->islogged = false;
-                writesyslog(
-                    "Session ip address does not match to web browser ip address. Customer ID: " . $this->login,
-                    LOG_WARNING
-                );
+                if ($this->restoreFailure == 'vdata') {
+                    $this->logLogin('Session IP address or browser changed', $this->restoreCustomerId);
+                } elseif ($this->restoreFailure == 'expired') {
+                    $this->logLogin('Session expired', $this->restoreCustomerId, LOG_INFO);
+                } else {
+                    $this->logLogin('Session expired or not found', null, LOG_INFO);
+                }
                 $this->LogOut();
 
                 return;
@@ -779,6 +784,10 @@ class Session
 
         if ($row && serialize($vdata) == $row['vdata']) {
             if (($row['mtime'] < $now - $this->timeout) && ($row['atime'] < $now - $this->timeout)) {
+                $this->restoreFailure = 'expired';
+                if (!empty($row['customerid'])) {
+                    $this->restoreCustomerId = intval($row['customerid']);
+                }
                 $this->_destroySession();
             } else {
                 $this->db->Execute('UPDATE up_sessions SET atime = ? WHERE id = ?', array($now, $this->SID));
@@ -788,7 +797,13 @@ class Session
                 $this->atime = $now;
             }
         } elseif ($row) {
+            $this->restoreFailure = 'vdata';
+            if (!empty($row['customerid'])) {
+                $this->restoreCustomerId = intval($row['customerid']);
+            }
             $this->_destroySession();
+        } else {
+            $this->restoreFailure = 'missing';
         }
     }
 

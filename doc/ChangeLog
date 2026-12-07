@@ -2,6 +2,7 @@ $Id$
 
 version 28-git (????-??-??):
 
+  - bugfix: distinguish userpanel session restore failures in logs [interduo]
   - enhancement: log the trusted client IP (and the peer IP when it differs) on LMS
     and userpanel authentication events [interduo]
   - security: resolve the client IP via Utils::getClientIp() using only trusted proxies
