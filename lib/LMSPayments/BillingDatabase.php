@@ -119,6 +119,9 @@ final class BillingDatabase
         }
         $this->transactionActive = true;
         if (!$this->db->DeferCustomerBalanceUpdates()) {
+            $message = 'Another billing run is in progress or the customer balance lock could not be acquired.';
+            echo $message . PHP_EOL;
+            writesyslog($message, LOG_ERR);
             $this->rollbackIfActive();
             exit(1);
         }
