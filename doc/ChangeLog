@@ -2,6 +2,8 @@ $Id$
 
 version 28-git (????-??-??):
 
+  - security: resolve the client IP via Utils::getClientIp() using only trusted proxies
+    and fix isipinstrict() so IPv6 network membership is checked correctly [interduo]
   - security: client IP is taken from X-Forwarded-For only when REMOTE_ADDR is listed in new
     'phpui.trusted_proxies' (set it for reverse proxy!) [interduo]
   - improvement: 'phpui.call_phone_url' support in ticket view form [chilan]

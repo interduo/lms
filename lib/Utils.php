@@ -156,10 +156,10 @@ class Utils
         return $random;
     }
 
-    public static function isAllowedIP(string $ip, string $allowedList): bool
+    public static function isAllowedIP(string $ip, string $allowedList, bool $allowUnrestricted = true): bool
     {
-        if (empty($allowedList)) {
-            return true;
+        if ($allowedList === '') {
+            return $allowUnrestricted;
         }
 
         $ip = @inet_pton($ip);
@@ -223,6 +223,9 @@ class Utils
             }
 
             if (($ip & $mask) === ($net & $mask)) {
+                if (!$allowUnrestricted && $mask === str_repeat("\x00", $length)) {
+                    continue;
+                }
                 return true;
             }
         }
@@ -230,6 +233,52 @@ class Utils
         return false;
     }
 
+    public static function getPeerIp(): string
+    {
+        return self::normalizeClientIp($_SERVER['REMOTE_ADDR'] ?? '');
+    }
+
+    public static function getClientIp(): string
+    {
+        $peer = self::getPeerIp();
+        if ($peer === '') {
+            return '';
+        }
+
+        $proxies = ConfigHelper::getConfig('phpui.trusted_proxies', '');
+        if ($proxies === null || $proxies === '' || !self::isAllowedIP($peer, $proxies, false)) {
+            return $peer;
+        }
+
+        $forwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
+        if (!is_string($forwarded) || $forwarded === '') {
+            return '';
+        }
+
+        foreach (array_reverse(explode(',', $forwarded)) as $forwardedIp) {
+            $ip = self::normalizeClientIp(trim($forwardedIp));
+            if ($ip === '') {
+                return '';
+            }
+            if (!self::isAllowedIP($ip, $proxies, false)) {
+                return $ip;
+            }
+        }
+
+        return '';
+    }
+
+    private static function normalizeClientIp($ip): string
+    {
+        if (!is_string($ip) || !filter_var($ip, FILTER_VALIDATE_IP)) {
+            return '';
+        }
+        $bytes = inet_pton($ip);
+        if (strlen($bytes) === 16 && substr($bytes, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+            $bytes = substr($bytes, 12);
+        }
+        return inet_ntop($bytes);
+    }
 
     public static function docEntityCount($entities)
     {

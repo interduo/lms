@@ -28,10 +28,8 @@
 
 $allow_from = ConfigHelper::getConfig('phpui.allow_from');
 
-if ($allow_from) {
-    // delete ipv6 prefix if it's present:
-
-    $ipaddr = str_replace('::ffff:', '', $_SERVER['REMOTE_ADDR']);
+if ($allow_from !== null && $allow_from !== '') {
+    $ipaddr = Utils::getPeerIp();
 
     if (!Utils::isAllowedIP($ipaddr, $allow_from)) {
         header('HTTP/1.1 403 Forbidden');

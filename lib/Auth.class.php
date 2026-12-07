@@ -96,17 +96,7 @@ class Auth
         //$this->_revision = preg_replace('/^.Revision: ([0-9.]+).*/', '\1', $this->_revision);
         $this->_revision = '';
 
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-        $trusted_proxies = ConfigHelper::getConfig('phpui.trusted_proxies', '');
-        if ($trusted_proxies !== '' && Utils::isAllowedIP($ip, $trusted_proxies) && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            foreach (array_reverse(array_map('trim', explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']))) as $hop) {
-                if (filter_var($hop, FILTER_VALIDATE_IP) && !Utils::isAllowedIP($hop, $trusted_proxies)) {
-                    $ip = $hop;
-                    break;
-                }
-            }
-        }
-        $this->ip = str_replace('::ffff:', '', $ip);
+        $this->ip = Utils::getClientIp();
 
         if (isset($_GET['override'])) {
             $loginform = $_GET['loginform'];
@@ -358,7 +348,7 @@ class Auth
 
     public function verifyTrustedHost(string $hosts = ''): bool
     {
-        return Utils::isAllowedIP($this->ip, $hosts);
+        return $hosts !== '' && Utils::isAllowedIP($this->ip, $hosts);
     }
 
     private function VerifyDivision($userid)

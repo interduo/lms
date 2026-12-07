@@ -40,12 +40,14 @@ class authLMS extends AuthPlugin
         $this->dbuser = $user;
         $this->dbpass = $password;
 
-        if (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $this->ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-        } elseif (isset($_SERVER['HTTP_CLIENT_IP'])) {
-            $this->ip = $_SERVER['HTTP_CLIENT_IP'];
-        } else {
-            $this->ip = $_SERVER['REMOTE_ADDR'];
+        // Forwarded addresses must be resolved by a configured trusted proxy or web server.
+        $peer = $_SERVER['REMOTE_ADDR'] ?? '';
+        if (is_string($peer) && filter_var($peer, FILTER_VALIDATE_IP)) {
+            $bytes = inet_pton($peer);
+            if (strlen($bytes) === 16 && substr($bytes, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+                $bytes = substr($bytes, 12);
+            }
+            $this->ip = inet_ntop($bytes);
         }
     }
     
@@ -97,32 +99,19 @@ class authLMS extends AuthPlugin
 
     private function VerifyHost($hosts = '')
     {
-        if (!$hosts) {
+        if ($hosts === '' || $hosts === null) {
             return true;
         }
 
-        $allowedlist = explode(',', $hosts);
-        $isin = false;
+        if (!is_string($hosts) || !is_string($this->ip)) {
+            return false;
+        }
 
-        foreach ($allowedlist as $value) {
-            $net = '';
-            $mask = '';
-
-            if (strpos($value, '/') === false) {
-                $net = $value;
-            } else {
-                list($net, $mask) = explode('/', $value);
+        foreach (preg_split('/[\s,]+/', $hosts, -1, PREG_SPLIT_NO_EMPTY) as $value) {
+            [$net, $mask] = array_pad(explode('/', $value, 2), 2, null);
+            if ($mask === null) {
+                $mask = strpos($net, ':') === false ? 32 : 128;
             }
-
-            $net = trim($net);
-            $mask = trim($mask);
-
-            if ($mask == '') {
-                $mask = '255.255.255.255';
-            } elseif (is_numeric($mask)) {
-                $mask = prefix2mask($mask);
-            }
-
             if (isipinstrict($this->ip, $net, $mask)) {
                 return true;
             }

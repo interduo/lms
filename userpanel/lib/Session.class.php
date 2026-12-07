@@ -29,7 +29,8 @@ class Session
     public $id;
     private $login;
     private $passwd;
-    private $ip;
+    private $peerIp;
+    private $clientIp;
     private $db;
     private $pin_allowed_characters;
     private $unsecure_pin_validity;
@@ -77,7 +78,8 @@ class Session
             ),
             true
         ));
-        $this->ip = str_replace('::ffff:', '', $_SERVER['REMOTE_ADDR']);
+        $this->peerIp = Utils::getPeerIp();
+        $this->clientIp = Utils::getClientIp();
         $this->timeout = $timeout;
 
         if (isset($_GET['override'])) {
@@ -420,7 +422,7 @@ class Session
                         }
                         $authinfo['id'] = $this->id;
                         $authinfo['lastlogindate'] = time();
-                        $authinfo['lastloginip'] = $this->ip;
+                        $authinfo['lastloginip'] = $this->clientIp;
                         $authinfo['enabled'] = 3;
                         $this->SetCustomerAuthInfo($authinfo);
 
@@ -548,7 +550,7 @@ class Session
                                     }
                                     $authinfo['id'] = $this->id;
                                     $authinfo['lastlogindate'] = time();
-                                    $authinfo['lastloginip'] = $this->ip;
+                                    $authinfo['lastloginip'] = $this->clientIp;
                                     $authinfo['enabled'] = 3;
                                     $this->SetCustomerAuthInfo($authinfo);
 
@@ -576,7 +578,7 @@ class Session
                             }
 
                             $authinfo['failedlogindate'] = time();
-                            $authinfo['failedloginip'] = $this->ip;
+                            $authinfo['failedloginip'] = $this->clientIp;
 
                             $this->SetCustomerAuthInfo($authinfo);
 
@@ -596,7 +598,7 @@ class Session
         }
 
         if (($this->login || !isset($loginform)) && empty($this->authcoderequired) && isset($_COOKIE['USID'])) {
-            if (!isset($this->_vdata['REMOTE_ADDR']) || $this->_vdata['REMOTE_ADDR'] != $this->ip) {
+            if (!isset($this->_vdata['REMOTE_ADDR']) || $this->_vdata['REMOTE_ADDR'] != $this->peerIp) {
                 $this->islogged = false;
                 writesyslog(
                     "Session ip address does not match to web browser ip address. Customer ID: " . $this->login,
@@ -813,7 +815,7 @@ class Session
         $post_fields = array(
             'secret' => urlencode(ConfigHelper::getConfig('userpanel.google_recaptcha_secret')),
             'response' => urlencode($_POST['g-recaptcha-response']),
-            'ip' => $this->ip,
+            'ip' => $this->peerIp,
         );
 
         curl_setopt_array($ch, array(
