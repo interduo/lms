@@ -19,7 +19,7 @@ CREATE TABLE users (
 	position varchar(255) 	DEFAULT '' NOT NULL,
 	rights text 	DEFAULT '' NOT NULL,
 	hosts varchar(255) 	DEFAULT '' NOT NULL,
-	trustedhosts varchar(255) DEFAULT NULL,
+	trustedhosts varchar(256) DEFAULT NULL,
 	passwd varchar(255) 	DEFAULT '' NOT NULL,
 	netpasswd varchar(255) DEFAULT NULL,
 	passwdforcechange smallint NOT NULL DEFAULT 0,
