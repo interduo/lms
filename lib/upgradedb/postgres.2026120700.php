@@ -24,11 +24,7 @@
 $this->BeginTrans();
 
 // Older fresh installs used 255 characters; the 2022121500 upgrade used 256.
-if ($this->GetOne(
-    "SELECT character_maximum_length
-    FROM information_schema.columns
-    WHERE table_schema = current_schema() AND table_name = 'users' AND column_name = 'trustedhosts'"
-) == 255) {
+if ($this->ResourceExists('users.trustedhosts.varchar(255)', LMSDB::RESOURCE_TYPE_COLUMN_TYPE)) {
     // PostgreSQL cannot change the type of a column referenced by these views.
     $vusers = $this->GetOne("SELECT pg_get_viewdef('vusers'::regclass)");
     $vallusers = $this->GetOne("SELECT pg_get_viewdef('vallusers'::regclass)");
@@ -39,7 +35,7 @@ if ($this->GetOne(
     $this->Execute("CREATE VIEW vallusers AS " . $vallusers);
 }
 
-if ($this->GetOne(
+if ($this->ResourceExists('rttickets_parentid_fkey', LMSDB::RESOURCE_TYPE_CONSTRAINT) && $this->GetOne(
     "SELECT COUNT(*) FROM pg_constraint
     WHERE conname = 'rttickets_parentid_fkey' AND conrelid = 'rttickets'::regclass
         AND pg_get_constraintdef(oid) LIKE 'FOREIGN KEY (id)%'"
