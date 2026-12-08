@@ -2,6 +2,8 @@ $Id$
 
 version 28-git (????-??-??):
 
+  - enhancement: support multiple SYSLOG providers; configure 'logs.file' to append operation
+    audit records as JSON lines to an existing file with restricted permissions [interduo]
   - security: client IP is taken from X-Forwarded-For only when REMOTE_ADDR is listed in new
     'phpui.trusted_proxies' (set it for reverse proxy!) [interduo]
   - improvement: 'phpui.call_phone_url' support in ticket view form [chilan]

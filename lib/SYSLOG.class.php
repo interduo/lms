@@ -24,6 +24,10 @@
  *  $Id$
  */
 
+require_once __DIR__ . '/SyslogProviderInterface.php';
+require_once __DIR__ . '/SyslogDatabaseProvider.php';
+require_once __DIR__ . '/SyslogFileProvider.php';
+
 class SYSLOG
 {
     public const RES_USER = 1;
@@ -292,27 +296,63 @@ class SYSLOG
 
     private static $resourceKeyByName = null;
 
-    private $DB;
+    // The database is also used by the existing audit history UI (read-only).
+    private $DB = null;
+    private array $providers = array();
     private $userid = null;
-    private $transid = 0;
     private $module = '';
+
+    private static function configuredProviders($force = false): array
+    {
+        $providers = array();
+        if ($force || ConfigHelper::checkConfig('logs.enabled')) {
+            $providers[] = new SyslogDatabaseProvider(LMSDB::getInstance());
+        }
+        $filename = ConfigHelper::getConfig('logs.file', '');
+        if (is_string($filename) && $filename !== '') {
+            $providers[] = new SyslogFileProvider($filename);
+        }
+        return $providers;
+    }
 
     public static function getInstance($force = false)
     {
-        if (self::$syslog == null && ($force || ConfigHelper::checkConfig('logs.enabled'))) {
-            self::$syslog = new SYSLOG();
-            foreach (self::$resource_keys as $key => $name) {
-                if (isset($name)) {
-                    self::$resourceKeyByName[$name] = $key;
+        if (self::$syslog == null) {
+            $providers = self::configuredProviders($force);
+            if (!empty($providers)) {
+                self::$syslog = new SYSLOG($providers);
+                foreach (self::$resource_keys as $key => $name) {
+                    if (isset($name)) {
+                        self::$resourceKeyByName[$name] = $key;
+                    }
                 }
             }
         }
         return self::$syslog;
     }
 
-    public function __construct()
+    public function __construct($providers = null)
     {
-        $this->DB = LMSDB::getInstance();
+        // Preserve the no-argument constructor and legacy callers passing a database.
+        if ($providers instanceof SyslogProviderInterface) {
+            $providers = array($providers);
+        } elseif (!is_array($providers)) {
+            $providers = array(new SyslogDatabaseProvider($providers ?? LMSDB::getInstance()));
+        }
+        foreach ($providers as $provider) {
+            $this->addProvider($provider);
+        }
+    }
+
+    public function addProvider(SyslogProviderInterface $provider): void
+    {
+        $this->providers[] = $provider;
+        if ($provider instanceof SyslogDatabaseProvider && $this->DB === null) {
+            $this->DB = $provider->getDatabase();
+        }
+        if ($this->module !== '') {
+            $provider->newTransaction($this->module, $this->userid);
+        }
     }
 
     public static function getAllResources()
@@ -355,52 +395,45 @@ class SYSLOG
         }
 
         $this->module = $module;
-        $this->transid = 0;
-        //$this->DB->Execute('INSERT INTO logtransactions (time, userid, module)
-        //  VALUES(?NOW?, ?, ?)', array($this->userid, $this->module));
-        //$this->transid = $this->DB->GetLastInsertID('logtransactions');
+        foreach ($this->providers as $provider) {
+            $provider->newTransaction($this->module, $this->userid);
+        }
     }
 
     public function AddMessage($resource, $operation, $data = null, $keys = null)
     {
-        if (empty($this->transid) && empty($this->module)) {
+        if (empty($this->module)) {
             return;
         }
-        if (empty($this->transid)) {
-            $this->DB->Execute('INSERT INTO logtransactions (time, userid, module)
-				VALUES(?NOW?, ?, ?)', array($this->userid, $this->module));
-            $this->transid = $this->DB->GetLastInsertID('logtransactions');
-        }
 
-        $this->DB->Execute('INSERT INTO logmessages (transactionid, resource, operation)
-			VALUES(?, ?, ?)', array($this->transid, $resource, $operation));
-        $id = $this->DB->GetLastInsertID('logmessages');
-        if (!empty($data) && is_array($data)) {
+        $messageKeys = array();
+        $messageData = array();
+        if (is_array($data)) {
             foreach ($data as $resourcetype => $val) {
                 if (((is_int($resourcetype) && isset(self::$resource_keys[$resourcetype]))
-                || (!is_int($resourcetype) && is_array($keys) && in_array($resourcetype, $keys)))
-                && (is_int($val) || !isset($val) || preg_match('/^[0-9]+$/', $val))) {
-                    if (!isset($val)) {
-                        $val = 0;
-                    }
-                    $this->DB->Execute(
-                        'INSERT INTO logmessagekeys (logmessageid, name, value)
-						VALUES(?, ?, ?)',
-                        array($id, is_int($resourcetype) ? self::$resource_keys[$resourcetype] : $resourcetype, $val)
+                    || (!is_int($resourcetype) && is_array($keys) && in_array($resourcetype, $keys)))
+                    && (is_int($val) || !isset($val) || (is_scalar($val) && preg_match('/^[0-9]+$/', $val)))
+                ) {
+                    $messageKeys[] = array(
+                        'name' => is_int($resourcetype) ? self::$resource_keys[$resourcetype] : $resourcetype,
+                        'value' => $val ?? 0,
                     );
                 } else {
-                    $this->DB->Execute(
-                        'INSERT INTO logmessagedata (logmessageid, name, value)
-						VALUES(?, ?, ?)',
-                        array($id, $resourcetype, $val)
-                    );
+                    $messageData[] = array('name' => $resourcetype, 'value' => $val);
                 }
             }
+        }
+        foreach ($this->providers as $provider) {
+            $provider->addMessage($resource, $operation, $messageData, $messageKeys);
         }
     }
 
     public function GetTransactions($params)
     {
+        if ($this->DB === null) {
+            return array();
+        }
+
         $key = (!empty($params['key']) ? $params['key'] : '');
         $value = (isset($params['value']) && preg_match('/^[0-9]+$/', $params['value']) ? $params['value'] : '');
         $propname = (!empty($params['propname']) ? $params['propname'] : '');
@@ -681,6 +714,10 @@ class SYSLOG
 
     public function DecodeTransaction(&$transaction)
     {
+        if ($this->DB === null) {
+            return;
+        }
+
         $messages = $this->DB->GetAllByKey(
             'SELECT id, resource, operation FROM logmessages lm
             WHERE lm.transactionid = ?
@@ -710,6 +747,10 @@ class SYSLOG
 
     public function GetResourcePropertyNames($type)
     {
+        if ($this->DB === null) {
+            return array();
+        }
+
         $names = $this->DB->GetCol('SELECT DISTINCT name FROM logmessagedata lmd
 			JOIN logmessages lm ON lm.id = lmd.logmessageid
 			WHERE lm.resource = ? ORDER BY name', array($type));
@@ -718,6 +759,10 @@ class SYSLOG
 
     public function GetResourcePropertyValues($type, $name)
     {
+        if ($this->DB === null) {
+            return array();
+        }
+
         $values = $this->DB->GetCol(
             'SELECT DISTINCT value FROM logmessagedata lmd
 			JOIN logmessages lm ON lm.id = lmd.logmessageid
@@ -729,6 +774,10 @@ class SYSLOG
 
     public function GetResourceProperties($resource)
     {
+        if ($this->DB === null) {
+            return null;
+        }
+
         $type = $resource['type'];
         $id = $resource['id'];
         $date = empty($resource['date']) ? time() : intval($resource['date']);
