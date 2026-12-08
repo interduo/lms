@@ -35,15 +35,11 @@ if ($this->ResourceExists('users.trustedhosts.varchar(255)', LMSDB::RESOURCE_TYP
     $this->Execute("CREATE VIEW vallusers AS " . $vallusers);
 }
 
-if ($this->GetOne(
-    "SELECT COUNT(*) FROM pg_constraint
-    WHERE conname = 'rttickets_parentid_fkey' AND conrelid = 'rttickets'::regclass
-        AND pg_get_constraintdef(oid) LIKE 'FOREIGN KEY (id)%'"
-)) {
-    $this->Execute("UPDATE rttickets SET parentid = NULL WHERE parentid IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rttickets p WHERE p.id = rttickets.parentid)");
-    $this->Execute("ALTER TABLE rttickets DROP CONSTRAINT IF EXISTS rttickets_parentid_fkey");
-    $this->Execute("ALTER TABLE rttickets ADD CONSTRAINT rttickets_parentid_fkey FOREIGN KEY (parentid) REFERENCES rttickets (id) ON DELETE SET NULL ON UPDATE CASCADE");
-}
+// Recreate the foreign key with the correct column, regardless of its previous definition.
+$this->Execute("ALTER TABLE rttickets DROP CONSTRAINT IF EXISTS rttickets_parentid_fkey");
+$this->Execute("UPDATE rttickets SET parentid = NULL
+    WHERE parentid IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rttickets p WHERE p.id = rttickets.parentid)");
+$this->Execute("ALTER TABLE rttickets ADD CONSTRAINT rttickets_parentid_fkey FOREIGN KEY (parentid) REFERENCES rttickets (id) ON DELETE SET NULL ON UPDATE CASCADE");
 
 $this->Execute("UPDATE dbinfo SET keyvalue = ? WHERE keytype = ?", ['2026120700', 'dbversion']);
 
