@@ -1347,6 +1347,9 @@ version 28-git (????-??-??):
   - security: resolve client IP via trusted proxies in LMS and userpanel; reuse
     Utils::isAllowedIP() for network membership and MediaWiki authentication [interduo]
 
+  - enhancement: route LMS and userpanel authentication diagnostics through SYSLOG providers;
+    include trusted client and peer IP addresses without logging authentication codes [interduo]
+
 version 27.0 (2021-08-20):
 
   - enhancement: require user selection in event(add/edit) forms,

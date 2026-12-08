@@ -27,6 +27,7 @@
 require_once __DIR__ . '/SyslogProviderInterface.php';
 require_once __DIR__ . '/SyslogDatabaseProvider.php';
 require_once __DIR__ . '/SyslogFileProvider.php';
+require_once __DIR__ . '/SyslogNativeProvider.php';
 
 class SYSLOG
 {
@@ -398,6 +399,49 @@ class SYSLOG
         foreach ($this->providers as $provider) {
             $provider->newTransaction($this->module, $this->userid);
         }
+    }
+
+    // Authentication logging is independent of the operation-audit enable flag.
+    // Use a separate transaction context so login events do not change the
+    // current operation transaction or log the existing DB audit event twice.
+    public static function logLogin(
+        string $message,
+        ?int $customerId = null,
+        int $level = LOG_WARNING,
+        ?int $userId = null
+    ): void {
+        $providers = array(new SyslogNativeProvider());
+        $filename = ConfigHelper::getConfig('logs.file', '');
+        if (is_string($filename) && $filename !== '') {
+            $providers[] = new SyslogFileProvider($filename);
+        }
+
+        $logger = new self($providers);
+        $logger->NewTransaction($customerId !== null ? 'userpanel-auth' : 'auth', $userId);
+        $clientIp = Utils::getClientIp();
+        $peerIp = Utils::getPeerIp();
+        $data = array(
+            'auth_message' => $message,
+            'level' => $level,
+            'client_ip' => $clientIp,
+        );
+        if ($peerIp !== $clientIp) {
+            $data['peer_ip'] = $peerIp;
+        }
+        if ($customerId !== null) {
+            $data['customer_id'] = $customerId;
+        }
+        if ($userId !== null) {
+            $data['user_id'] = $userId;
+        }
+
+        // Authentication messages are diagnostic events; the pre-existing
+        // structured DB login/logout audit records remain in Auth.
+        $logger->AddMessage(
+            $customerId !== null ? self::RES_CUST : self::RES_USER,
+            $level === LOG_WARNING ? self::OPER_USERLOGFAIL : self::OPER_GET,
+            $data
+        );
     }
 
     public function AddMessage($resource, $operation, $data = null, $keys = null)
