@@ -330,13 +330,20 @@ function isipin($ip, $net, $mask)
     }
 }
 
-function isipinstrict($ip, $net, $mask)
+function isipinstrict($ip, $net, $mask, bool $allowUnrestricted = true): bool
 {
-    if (ip_long($ip) >= ip_long(getnetaddr($net, $mask)) && ip_long($ip) <= ip_long(getbraddr($net, $mask))) {
-        return true;
-    } else {
+    if (!is_string($ip) || !is_string($net) || !filter_var($net, FILTER_VALIDATE_IP)
+        || (!is_int($mask) && !is_string($mask))
+    ) {
         return false;
     }
+
+    $mask = (string) $mask;
+    if (!ctype_digit($mask) && !filter_var($mask, FILTER_VALIDATE_IP)) {
+        return false;
+    }
+
+    return Utils::isAllowedIP($ip, $net . '/' . $mask, $allowUnrestricted);
 }
 
 function getmicrotime()

@@ -1344,6 +1344,9 @@ version 28-git (????-??-??):
   - bugfix/security: (CVE-2026-147451) fixed checking if current given ip address belongs to specified prefix list
     (both IPv4 and IPv6 protocols are supported) [chilan]
 
+  - security: resolve client IP via trusted proxies in LMS and userpanel; reuse
+    Utils::isAllowedIP() for network membership and MediaWiki authentication [interduo]
+
 version 27.0 (2021-08-20):
 
   - enhancement: require user selection in event(add/edit) forms,
