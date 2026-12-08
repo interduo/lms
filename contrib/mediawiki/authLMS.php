@@ -3,6 +3,7 @@
 /*
 Instalacja polega na dodaniu do pliku LocalSettings.php:
 
+$wgLmsLibDir = '/path/to/lms/lib'; // installed LMS library directory
 require_once( "$IP/extensions/authLMS/authLMS.php" );
 $wgAuth = new authLMS('lms', $wgDBserver, $wgDBtype, $wgDBuser, $wgDBpassword);
 
@@ -11,6 +12,15 @@ więc należy zmienić loginy kont LMSowych, które zawierają inne znaki, np. '
 */
 
 require_once('includes/AuthPlugin.php');
+
+// When installed outside the LMS tree, configure $wgLmsLibDir in LocalSettings.php.
+if (!class_exists('Utils', false)) {
+    $lmsUtils = ($GLOBALS['wgLmsLibDir'] ?? dirname(__DIR__, 2) . '/lib') . '/Utils.php';
+    if (!is_readable($lmsUtils)) {
+        throw new RuntimeException('Configure wgLmsLibDir to point to the LMS library directory');
+    }
+    require_once $lmsUtils;
+}
 
 $wgExtensionCredits['other'][] = array(
     'name' => 'LMS Authentication Plugin',
@@ -26,7 +36,7 @@ class authLMS extends AuthPlugin
     private $dbuser;
     private $dbpass;
 
-    private $ip = false;
+    private $ip = '';
     private $passverified = false;
     private $access = false;
     private $accessfrom = false;
@@ -40,15 +50,10 @@ class authLMS extends AuthPlugin
         $this->dbuser = $user;
         $this->dbpass = $password;
 
-        if (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $this->ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-        } elseif (isset($_SERVER['HTTP_CLIENT_IP'])) {
-            $this->ip = $_SERVER['HTTP_CLIENT_IP'];
-        } else {
-            $this->ip = $_SERVER['REMOTE_ADDR'];
-        }
+        // Forwarded addresses must be resolved by a configured trusted proxy or web server.
+        $this->ip = Utils::getPeerIp();
     }
-    
+
     public function userExists($username)
     {
         $username = strtolower($username);
@@ -97,38 +102,7 @@ class authLMS extends AuthPlugin
 
     private function VerifyHost($hosts = '')
     {
-        if (!$hosts) {
-            return true;
-        }
-
-        $allowedlist = explode(',', $hosts);
-        $isin = false;
-
-        foreach ($allowedlist as $value) {
-            $net = '';
-            $mask = '';
-
-            if (strpos($value, '/') === false) {
-                $net = $value;
-            } else {
-                list($net, $mask) = explode('/', $value);
-            }
-
-            $net = trim($net);
-            $mask = trim($mask);
-
-            if ($mask == '') {
-                $mask = '255.255.255.255';
-            } elseif (is_numeric($mask)) {
-                $mask = prefix2mask($mask);
-            }
-
-            if (isipinstrict($this->ip, $net, $mask)) {
-                return true;
-            }
-        }
-
-        return false;
+        return $hosts === null || (is_string($hosts) && Utils::isAllowedIP($this->ip, $hosts));
     }
 
     private function VerifyAccess($access)

@@ -24,6 +24,12 @@
  *  $Id$
  */
 
+require_once __DIR__ . '/SyslogProviderInterface.php';
+require_once __DIR__ . '/SyslogHistoryProviderInterface.php';
+require_once __DIR__ . '/SyslogDatabaseProvider.php';
+require_once __DIR__ . '/SyslogFileProvider.php';
+require_once __DIR__ . '/SyslogNativeProvider.php';
+
 class SYSLOG
 {
     public const RES_USER = 1;
@@ -289,30 +295,104 @@ class SYSLOG
     );
 
     private static $syslog = null;
+    private static ?SYSLOG $authenticationLogger = null;
+    private static ?SYSLOG $authenticationHistory = null;
 
     private static $resourceKeyByName = null;
 
-    private $DB;
+    private ?SyslogHistoryProviderInterface $historyProvider = null;
+    private bool $hasDatabaseProvider = false;
+    private array $providers = array();
+    private array $activeProviders = array();
     private $userid = null;
-    private $transid = 0;
     private $module = '';
+
+    private static function configuredFileProvider(): ?SyslogFileProvider
+    {
+        $filename = ConfigHelper::getConfig('logs.file', '');
+        return is_string($filename) && $filename !== '' ? new SyslogFileProvider($filename) : null;
+    }
+
+    private static function configuredProviders($force = false): array
+    {
+        $providers = array();
+        if ($force || ConfigHelper::checkConfig('logs.enabled')) {
+            $providers[] = new SyslogDatabaseProvider(LMSDB::getInstance());
+        }
+        $fileProvider = self::configuredFileProvider();
+        if ($fileProvider !== null) {
+            $providers[] = $fileProvider;
+        }
+        return $providers;
+    }
 
     public static function getInstance($force = false)
     {
-        if (self::$syslog == null && ($force || ConfigHelper::checkConfig('logs.enabled'))) {
-            self::$syslog = new SYSLOG();
+        if (self::$syslog === null) {
+            $providers = self::configuredProviders($force);
+            if (!empty($providers)) {
+                self::$syslog = new self($providers);
+            }
+        } elseif ($force && !self::$syslog->hasDatabaseProvider) {
+            self::$syslog->addProvider(new SyslogDatabaseProvider(LMSDB::getInstance()));
+        }
+        return self::$syslog;
+    }
+
+    public function __construct($providers = null)
+    {
+        if (self::$resourceKeyByName === null) {
+            self::$resourceKeyByName = array();
             foreach (self::$resource_keys as $key => $name) {
                 if (isset($name)) {
                     self::$resourceKeyByName[$name] = $key;
                 }
             }
         }
-        return self::$syslog;
+
+        // Preserve the no-argument constructor and callers passing a database.
+        if ($providers instanceof SyslogProviderInterface) {
+            $providers = array($providers);
+        } elseif (!is_array($providers)) {
+            $providers = array(new SyslogDatabaseProvider($providers ?? LMSDB::getInstance()));
+        }
+        foreach ($providers as $provider) {
+            $this->addProvider($provider);
+        }
     }
 
-    public function __construct()
+    public function addProvider(SyslogProviderInterface $provider): void
     {
-        $this->DB = LMSDB::getInstance();
+        if (in_array($provider, $this->providers, true)) {
+            return;
+        }
+
+        $this->providers[] = $provider;
+        if ($provider instanceof SyslogHistoryProviderInterface && $this->historyProvider === null) {
+            $this->historyProvider = $provider;
+        }
+        if ($provider instanceof SyslogDatabaseProvider) {
+            $this->hasDatabaseProvider = true;
+        }
+        if ($this->module !== '') {
+            $this->startProvider($provider);
+        }
+    }
+
+    private function startProvider(SyslogProviderInterface $provider): void
+    {
+        try {
+            $provider->newTransaction($this->module, $this->userid);
+            $this->activeProviders[] = $provider;
+        } catch (Throwable $e) {
+            $this->reportProviderFailure($provider, 'newTransaction');
+        }
+    }
+
+    private function reportProviderFailure(SyslogProviderInterface $provider, string $method): void
+    {
+        // Do not log exceptions or audit data: they may contain sensitive values.
+        error_log('LMS: SYSLOG provider ' . get_class($provider) . ' failed in ' . $method);
     }
 
     public static function getAllResources()
@@ -354,181 +434,154 @@ class SYSLOG
             $this->userid = intval($userid);
         }
 
+        $this->beginTransaction($module, $this->userid);
+    }
+
+    private function beginTransaction($module, $userid): void
+    {
         $this->module = $module;
-        $this->transid = 0;
-        //$this->DB->Execute('INSERT INTO logtransactions (time, userid, module)
-        //  VALUES(?NOW?, ?, ?)', array($this->userid, $this->module));
-        //$this->transid = $this->DB->GetLastInsertID('logtransactions');
+        $this->userid = $userid;
+        $this->activeProviders = array();
+        foreach ($this->providers as $provider) {
+            $this->startProvider($provider);
+        }
+    }
+
+    public static function setAuthenticationLogger(?SYSLOG $logger): void
+    {
+        self::$authenticationLogger = $logger;
+    }
+
+    public static function getAuthenticationLogger(): SYSLOG
+    {
+        if (self::$authenticationLogger === null) {
+            $providers = array(new SyslogNativeProvider());
+            $fileProvider = self::configuredFileProvider();
+            if ($fileProvider !== null) {
+                $providers[] = $fileProvider;
+            }
+            self::setAuthenticationLogger(new self($providers));
+        }
+        return self::$authenticationLogger;
+    }
+
+    public static function logLogin(
+        string $message,
+        ?int $customerId = null,
+        int $level = LOG_WARNING,
+        ?int $userId = null,
+        string $module = 'auth',
+        ?int $operation = null
+    ): void {
+        // Keep diagnostic and history transactions independent of the operation audit.
+        self::getAuthenticationLogger()->logAuthentication($message, $customerId, $level, $userId, $module, $operation);
+
+        // Only explicit LMS login/logout/failure outcomes belong in operation history.
+        if ($module === 'auth' && $userId !== null
+            && in_array($operation, array(self::OPER_USERLOGIN, self::OPER_USERLOGOUT, self::OPER_USERLOGFAIL), true)
+            && ConfigHelper::checkConfig('logs.enabled')
+        ) {
+            if (self::$authenticationHistory === null) {
+                self::$authenticationHistory = new self(new SyslogDatabaseProvider(LMSDB::getInstance()));
+            }
+            $history = self::$authenticationHistory;
+            $history->beginTransaction($module, $userId);
+            $history->AddMessage(self::RES_USER, $operation, array(
+                self::RES_USER => $userId,
+                'ip' => Utils::getClientIp(),
+                'useragent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
+            ));
+        }
+    }
+
+    public function logAuthentication(
+        string $message,
+        ?int $customerId,
+        int $level,
+        ?int $userId,
+        string $module,
+        ?int $operation
+    ): void {
+        $this->beginTransaction($module, $userId);
+        $clientIp = Utils::getClientIp();
+        $peerIp = Utils::getPeerIp();
+        $data = array(
+            'auth_message' => $message,
+            'level' => $level,
+            'client_ip' => $clientIp,
+            'useragent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
+        );
+        if ($peerIp !== $clientIp) {
+            $data['peer_ip'] = $peerIp;
+        }
+        if ($customerId !== null) {
+            $data['customer_id'] = $customerId;
+        }
+        if ($userId !== null) {
+            $data['user_id'] = $userId;
+        }
+
+        $this->AddMessage(
+            $module === 'userpanel-auth' ? self::RES_CUST : self::RES_USER,
+            $operation ?? ($level === LOG_WARNING ? self::OPER_USERLOGFAIL : self::OPER_GET),
+            $data
+        );
     }
 
     public function AddMessage($resource, $operation, $data = null, $keys = null)
     {
-        if (empty($this->transid) && empty($this->module)) {
+        if (empty($this->module)) {
             return;
         }
-        if (empty($this->transid)) {
-            $this->DB->Execute('INSERT INTO logtransactions (time, userid, module)
-				VALUES(?NOW?, ?, ?)', array($this->userid, $this->module));
-            $this->transid = $this->DB->GetLastInsertID('logtransactions');
-        }
 
-        $this->DB->Execute('INSERT INTO logmessages (transactionid, resource, operation)
-			VALUES(?, ?, ?)', array($this->transid, $resource, $operation));
-        $id = $this->DB->GetLastInsertID('logmessages');
-        if (!empty($data) && is_array($data)) {
+        $messageKeys = array();
+        $messageData = array();
+        if (is_array($data)) {
             foreach ($data as $resourcetype => $val) {
                 if (((is_int($resourcetype) && isset(self::$resource_keys[$resourcetype]))
-                || (!is_int($resourcetype) && is_array($keys) && in_array($resourcetype, $keys)))
-                && (is_int($val) || !isset($val) || preg_match('/^[0-9]+$/', $val))) {
-                    if (!isset($val)) {
-                        $val = 0;
-                    }
-                    $this->DB->Execute(
-                        'INSERT INTO logmessagekeys (logmessageid, name, value)
-						VALUES(?, ?, ?)',
-                        array($id, is_int($resourcetype) ? self::$resource_keys[$resourcetype] : $resourcetype, $val)
+                    || (!is_int($resourcetype) && is_array($keys) && in_array($resourcetype, $keys)))
+                    && (is_int($val) || !isset($val) || (is_scalar($val) && preg_match('/^[0-9]+$/', $val)))
+                ) {
+                    $messageKeys[] = array(
+                        'name' => is_int($resourcetype) ? self::$resource_keys[$resourcetype] : $resourcetype,
+                        'value' => $val ?? 0,
                     );
                 } else {
-                    $this->DB->Execute(
-                        'INSERT INTO logmessagedata (logmessageid, name, value)
-						VALUES(?, ?, ?)',
-                        array($id, $resourcetype, $val)
-                    );
+                    $messageData[] = array('name' => $resourcetype, 'value' => $val);
                 }
+            }
+        }
+        foreach ($this->activeProviders as $provider) {
+            try {
+                $provider->addMessage($resource, $operation, $messageData, $messageKeys);
+            } catch (Throwable $e) {
+                $this->reportProviderFailure($provider, 'addMessage');
             }
         }
     }
 
     public function GetTransactions($params)
     {
-        $key = (!empty($params['key']) ? $params['key'] : '');
-        $value = (isset($params['value']) && preg_match('/^[0-9]+$/', $params['value']) ? $params['value'] : '');
-        $propname = (!empty($params['propname']) ? $params['propname'] : '');
-        $propvalue = ($params['propvalue'] ?? '');
-        $userid = (!empty($params['userid']) ? intval($params['userid']) : null);
-        $module = isset($params['module']) && strlen($params['module']) ? $params['module'] : null;
-        $offset = (!empty($params['offset']) ? intval($params['offset']) : 0);
-        $limit = (!empty($params['limit']) ? intval($params['limit']) : 20);
-        $order = (isset($params['order']) && preg_match('/ASC/i', $params['order']) ? 'ASC' : 'DESC');
-        $datefrom = (!empty($params['datefrom']) ? intval($params['datefrom']) : 0);
-        $dateto = (!empty($params['dateto']) ? intval($params['dateto']) : 0);
-        $resource = (!empty($params['resource']) ? $params['resource'] : 0);
-        $details = !empty($params['details']);
+        if ($this->historyProvider === null) {
+            return array();
+        }
 
-        $args = array();
-        $where = array();
-        $joins = array();
-        if ($key != '' && strval($value) != '') {
-            $joins[] = 'JOIN logmessagekeys lmk ON lmk.logmessageid = lm.id';
-            $where[] = 'lmk.name = ? AND lmk.value ' . (empty($value) ? '>' : '=') . ' ?';
-            $args[] = $key;
-            $args[] = $value;
-        }
-        if ($propname != '' && $propvalue != '') {
-            $joins[] = 'JOIN logmessagedata lmd ON lmd.logmessageid = lm.id';
-            $where[] = 'lmd.name = ? AND lmd.value ?LIKE? ?';
-            $args[] = $propname;
-            $args[] = '%' . $propvalue . '%';
-        }
-        if ($resource) {
-            $where[] = 'lm.resource = ?';
-            $args[] = $resource;
-        }
-        if ($userid) {
-            $where[] = 'lt.userid = ?';
-            $args[] = $userid;
-        }
-        if ($module) {
-            $where[] = 'lt.module = ?';
-            $args[] = $module;
-        }
-        if ($datefrom) {
-            $where[] = 'lt.time >= ?';
-            $args[] = $datefrom;
-        }
-        if ($dateto) {
-            $where[] = 'lt.time <= ?';
-            $args[] = $dateto;
-        }
-        $trans = $this->DB->GetAll(
-            'SELECT DISTINCT lt.id, lt.time, lt.userid, u.login, lt.module FROM logtransactions lt
-            JOIN logmessages lm ON lm.transactionid = lt.id
-            LEFT JOIN users u ON u.id = lt.userid ' . implode(' ', $joins)
-            . (!empty($where) ? ' WHERE ' . implode(' AND ', $where) : '')
-            . ' ORDER BY lt.id ' . $order
-            . ' LIMIT ' . $limit . (!empty($offset) ? ' OFFSET ' . $offset : ''),
-            $args
-        );
-
-        if ($details && !empty($trans)) {
-            $tids = Utils::array_column($trans, 'id');
-
-            $messages = $this->DB->GetAll(
-                'SELECT lm.transactionid, lm.id, resource, operation FROM logmessages lm
-                WHERE lm.transactionid IN ?
-                ORDER BY transactionid, lm.id',
-                array($tids)
-            );
-            $transaction_messages = array();
-            if (!empty($messages)) {
-                foreach ($messages as $message) {
-                    $transactionid = $message['transactionid'];
-                    $messageid = $message['id'];
-                    if (!isset($transaction_messages[$transactionid][$messageid])) {
-                        $transaction_messages[$transactionid][$messageid] = array();
-                    }
-                    $transaction_messages[$transactionid][$messageid] = $message;
-                }
-            }
-
-            $keys = $this->DB->GetAll(
-                'SELECT m.transactionid, m.id, k.name, k.value FROM logmessagekeys k
-                JOIN logmessages m ON m.id = k.logmessageid
-                WHERE m.transactionid IN ?
-                ORDER BY m.transactionid, m.id, k.name',
-                array($tids)
-            );
-            $transaction_keys = array();
-            if (!empty($keys)) {
-                foreach ($keys as $key) {
-                    $transactionid = $key['transactionid'];
-                    if (!isset($transaction_keys[$transactionid])) {
-                        $transaction_keys[$transactionid] = array();
-                    }
-                    $transaction_keys[$transactionid][] = $key;
-                }
-            }
-
-            $data = $this->DB->GetAll(
-                'SELECT m.transactionid, m.id, d.name, d.value FROM logmessagedata d
-                JOIN logmessages m ON m.id = d.logmessageid
-                WHERE m.transactionid IN ?
-                ORDER BY m.transactionid, m.id, d.name',
-                array($tids)
-            );
-            $transaction_data = array();
-            if (!empty($data)) {
-                foreach ($data as $d) {
-                    $transactionid = $d['transactionid'];
-                    if (!isset($transaction_data[$transactionid])) {
-                        $transaction_data[$transactionid] = array();
-                    }
-                    $transaction_data[$transactionid][] = $d;
-                }
-            }
-
-            foreach ($trans as &$tran) {
+        $transactions = $this->historyProvider->getTransactions($params);
+        if (!empty($params['details']) && !empty($transactions)) {
+            $ids = Utils::array_column($transactions, 'id');
+            [$messages, $keys, $data] = $this->historyProvider->getTransactionDetails($ids);
+            foreach ($transactions as &$transaction) {
+                $id = $transaction['id'];
                 $this->_decodeTransaction(
-                    $tran,
-                    $transaction_messages[$tran['id']] ?? null,
-                    $transaction_keys[$tran['id']] ?? null,
-                    $transaction_data[$tran['id']] ?? null
+                    $transaction,
+                    $messages[$id] ?? array(),
+                    $keys[$id] ?? array(),
+                    $data[$id] ?? array()
                 );
             }
-            unset($tran);
+            unset($transaction);
         }
-
-        return $trans;
+        return $transactions;
     }
 
     public function DecodeMessageData(&$data)
@@ -681,104 +734,49 @@ class SYSLOG
 
     public function DecodeTransaction(&$transaction)
     {
-        $messages = $this->DB->GetAllByKey(
-            'SELECT id, resource, operation FROM logmessages lm
-            WHERE lm.transactionid = ?
-            ORDER BY lm.id',
-            'id',
-            array($transaction['id'])
-        );
+        if ($this->historyProvider === null) {
+            return;
+        }
 
-        $keys = $this->DB->GetAll(
-            'SELECT m.id, k.name, k.value FROM logmessagekeys k
-            JOIN logmessages m ON m.id = k.logmessageid
-            WHERE m.transactionid = ?
-            ORDER BY m.id, k.name',
-            array($transaction['id'])
+        $id = $transaction['id'];
+        [$messages, $keys, $data] = $this->historyProvider->getTransactionDetails(array($id));
+        $this->_decodeTransaction(
+            $transaction,
+            $messages[$id] ?? array(),
+            $keys[$id] ?? array(),
+            $data[$id] ?? array()
         );
-
-        $data = $this->DB->GetAll(
-            'SELECT m.id, d.name, d.value FROM logmessagedata d
-            JOIN logmessages m ON m.id = d.logmessageid
-            WHERE m.transactionid = ?
-            ORDER BY m.id, d.name',
-            array($transaction['id'])
-        );
-
-        $this->_decodeTransaction($transaction, $messages, $keys, $data);
     }
 
     public function GetResourcePropertyNames($type)
     {
-        $names = $this->DB->GetCol('SELECT DISTINCT name FROM logmessagedata lmd
-			JOIN logmessages lm ON lm.id = lmd.logmessageid
-			WHERE lm.resource = ? ORDER BY name', array($type));
-        return $names;
+        return $this->historyProvider === null ? array() : $this->historyProvider->getResourcePropertyNames($type);
     }
 
     public function GetResourcePropertyValues($type, $name)
     {
-        $values = $this->DB->GetCol(
-            'SELECT DISTINCT value FROM logmessagedata lmd
-			JOIN logmessages lm ON lm.id = lmd.logmessageid
-			WHERE lm.resource = ? AND lmd.name = ? AND lmd.value <> ? ORDER BY value LIMIT 20',
-            array($type, $name, '')
-        );
-        return $values;
+        return $this->historyProvider === null ? array() : $this->historyProvider->getResourcePropertyValues($type, $name);
     }
 
     public function GetResourceProperties($resource)
     {
+        if ($this->historyProvider === null) {
+            return null;
+        }
+
         $type = $resource['type'];
-        $id = $resource['id'];
-        $date = empty($resource['date']) ? time() : intval($resource['date']);
-        // get all possible resource properties
-        $names = $this->GetResourcePropertyNames($type);
-        if (empty($names)) {
+        $properties = $this->historyProvider->getResourceProperties($resource, self::$resource_keys[$type]);
+        if ($properties === null) {
             return null;
         }
-        $result = array();
-        // check if resource has already been deleted
-        $value = $this->DB->GetOne(
-            'SELECT lmk.value FROM logmessagekeys lmk
-			JOIN logmessages lm ON lm.id = lmk.logmessageid
-			JOIN logtransactions lt ON lt.id = lm.transactionid
-			WHERE lmk.name = ? AND lmk.value = ?
-				AND lt.time < ? AND lm.operation = ?
-				AND lm.resource = ?
-			ORDER BY lm.id DESC LIMIT 1',
-            array(self::$resource_keys[$type], $id, $date,
-                self::OPER_DELETE,
-            $type)
-        );
-        if (!empty($value)) {
-            return null;
+
+        foreach ($properties as $name => &$value) {
+            $data = array('name' => $name, 'value' => $value, 'resource' => $type);
+            $this->DecodeMessageData($data);
+            $value = $data['value'];
         }
-        // get all resource property values
-        foreach ($names as $name) {
-            $value = $this->DB->GetCol(
-                'SELECT lmd.value FROM logmessagedata lmd
-				JOIN logmessages lm ON lm.id = lmd.logmessageid
-				JOIN logmessagekeys lmk ON lmk.logmessageid = lm.id
-				JOIN logtransactions lt ON lt.id = lm.transactionid
-				WHERE lmk.name = ? AND lmk.value = ? AND lmd.name = ?
-					AND lt.time <= ? AND lm.operation IN (?, ?)
-					AND lm.resource = ?
-				ORDER BY lm.id DESC LIMIT 1',
-                array(self::$resource_keys[$type], $id, $name, $date,
-                    self::OPER_ADD,
-                self::OPER_UPDATE,
-                $type)
-            );
-            if (!empty($value)) {
-                $value = $value[0];
-                $data = array('name' => $name, 'value' => $value, 'resource' => $type);
-                $this->DecodeMessageData($data);
-                $result[$name] = $data['value'];
-            }
-        }
-        //xdebug_var_dump($result);
-        return $result;
+        unset($value);
+        return $properties;
     }
 
     public function AddResources($namesArray, $keysArray = null)
