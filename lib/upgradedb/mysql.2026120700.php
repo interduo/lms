@@ -23,6 +23,15 @@
 
 $this->BeginTrans();
 
+// Older fresh installs used 255 characters; the 2022121500 upgrade used 256.
+if ($this->GetOne(
+    "SELECT character_maximum_length
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'users' AND column_name = 'trustedhosts'"
+) == 255) {
+    $this->Execute("ALTER TABLE users MODIFY COLUMN trustedhosts varchar(256) DEFAULT NULL");
+}
+
 $this->Execute("UPDATE dbinfo SET keyvalue = ? WHERE keytype = ?", ['2026120700', 'dbversion']);
 
 $this->CommitTrans();
