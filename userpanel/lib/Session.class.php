@@ -443,7 +443,7 @@ class Session
                 }
             } elseif (isset($loginform['login'])) {
                 $this->login = trim($loginform['login']);
-                $this->passwd = trim($loginform['pwd']);
+                $this->passwd = $loginform['pwd'];
                 $this->atime = time();
 
                 $authdata = null;
