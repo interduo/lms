@@ -45,11 +45,7 @@ $this->Execute("
 	ALTER TABLE events ALTER userid SET NOT NULL;
 	ALTER TABLE events ALTER userid SET DEFAULT 0;
 
-");
-if ($this->ResourceExists('rtrights_adminid_key', LMSDB::RESOURCE_TYPE_CONSTRAINT)) {
-    $this->Execute("ALTER TABLE rtrights DROP CONSTRAINT rtrights_adminid_key");
-}
-$this->Execute("
+	ALTER TABLE rtrights DROP CONSTRAINT IF EXISTS rtrights_adminid_key;	
 	ALTER TABLE rtrights ADD userid integer;
 	UPDATE rtrights SET userid = adminid;
 	ALTER TABLE rtrights DROP adminid;
@@ -57,11 +53,7 @@ $this->Execute("
 	ALTER TABLE rtrights ALTER userid SET DEFAULT 0;
 	ALTER TABLE rtrights ADD UNIQUE (userid, queueid);
 
-");
-if ($this->ResourceExists('eventassignments_eventid_key', LMSDB::RESOURCE_TYPE_CONSTRAINT)) {
-    $this->Execute("ALTER TABLE eventassignments DROP CONSTRAINT eventassignments_eventid_key");
-}
-$this->Execute("
+	ALTER TABLE eventassignments DROP CONSTRAINT IF EXISTS eventassignments_eventid_key;	
 	ALTER TABLE eventassignments ADD userid integer;
 	UPDATE eventassignments SET userid = adminid;
 	ALTER TABLE eventassignments DROP adminid;

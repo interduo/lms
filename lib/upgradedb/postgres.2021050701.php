@@ -30,14 +30,8 @@ if (!$this->ResourceExists('vcustomerassignments', LMSDB::RESOURCE_TYPE_VIEW)) {
         CREATE INDEX customerassignments_startdate_idx ON customerassignments (startdate);
         CREATE INDEX customerassignments_enddate_idx ON customerassignments (enddate);
         ALTER TABLE customerassignments ADD CONSTRAINT customerassignments_customergroupid_ukey UNIQUE (customergroupid, customerid, enddate);
-    ");
-    if ($this->ResourceExists('customerassignments_customergroupid_key', LMSDB::RESOURCE_TYPE_CONSTRAINT)) {
-        $this->Execute("ALTER TABLE customerassignments DROP CONSTRAINT customerassignments_customergroupid_key");
-    }
-        if ($this->ResourceExists('customerassignments_customergroupid_customerid_key', LMSDB::RESOURCE_TYPE_CONSTRAINT)) {
-        $this->Execute("ALTER TABLE customerassignments DROP CONSTRAINT customerassignments_customergroupid_customerid_key");
-    }
-    $this->Execute("
+        ALTER TABLE customerassignments DROP CONSTRAINT IF EXISTS customerassignments_customergroupid_key;
+        ALTER TABLE customerassignments DROP CONSTRAINT IF EXISTS customerassignments_customergroupid_customerid_key;
         CREATE VIEW vcustomerassignments AS
             SELECT ca.*
             FROM customerassignments ca
