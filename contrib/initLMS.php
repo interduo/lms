@@ -89,11 +89,7 @@ require_once(LIB_DIR . DIRECTORY_SEPARATOR . 'language.php');
 require_once(LIB_DIR . DIRECTORY_SEPARATOR . 'definitions.php');
 require_once(LIB_DIR . DIRECTORY_SEPARATOR . 'SYSLOG.class.php');
 
-if (ConfigHelper::checkConfig('logs.enabled') && class_exists('SYSLOG')) {
-    $SYSLOG = new SYSLOG($DB);
-} else {
-    $SYSLOG = null;
-}
+$SYSLOG = SYSLOG::getInstance();
 
 $AUTH = null;
 

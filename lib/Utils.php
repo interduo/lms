@@ -156,22 +156,15 @@ class Utils
         return $random;
     }
 
-    public static function isAllowedIP(string $ip, ?string $allowedList, bool $default = true): bool
+    public static function isAllowedIP(string $ip, ?string $allowedList, bool $default = true, bool $allowUnrestricted = true): bool
     {
         if (empty($allowedList)) {
             return $default;
         }
 
-        $ip = @inet_pton($ip);
-
-        if ($ip === false) {
+        $ip = self::normalizedIpBytes($ip);
+        if ($ip === null) {
             return false;
-        }
-
-        if (strlen($ip) === 16
-            && substr($ip, 0, 12) === str_repeat("\x00", 10) . "\xff\xff"
-        ) {
-            $ip = substr($ip, 12);
         }
 
         $length = strlen($ip);
@@ -222,6 +215,9 @@ class Utils
                 }
             }
 
+            if (!$allowUnrestricted && $mask === str_repeat("\x00", $length)) {
+                continue;
+            }
             if (($ip & $mask) === ($net & $mask)) {
                 return true;
             }
@@ -230,6 +226,59 @@ class Utils
         return false;
     }
 
+
+    public static function getPeerIp(): string
+    {
+        return self::normalizeClientIp($_SERVER['REMOTE_ADDR'] ?? '');
+    }
+
+    public static function getClientIp(): string
+    {
+        $peer = self::getPeerIp();
+        if ($peer === '') {
+            return '';
+        }
+
+        $proxies = ConfigHelper::getConfig('phpui.trusted_proxies', '');
+        if (!self::isAllowedIP($peer, $proxies, false, false)) {
+            return $peer;
+        }
+
+        $forwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
+        if (!is_string($forwarded) || $forwarded === '') {
+            return '';
+        }
+
+        foreach (array_reverse(explode(',', $forwarded)) as $forwardedIp) {
+            $ip = self::normalizeClientIp(trim($forwardedIp));
+            if ($ip === '') {
+                return '';
+            }
+            if (!self::isAllowedIP($ip, $proxies, false, false)) {
+                return $ip;
+            }
+        }
+
+        return '';
+    }
+
+    private static function normalizeClientIp($ip): string
+    {
+        $bytes = self::normalizedIpBytes($ip);
+        return $bytes === null ? '' : inet_ntop($bytes);
+    }
+
+    private static function normalizedIpBytes($ip): ?string
+    {
+        if (!is_string($ip) || !filter_var($ip, FILTER_VALIDATE_IP)) {
+            return null;
+        }
+        $bytes = inet_pton($ip);
+        if (strlen($bytes) === 16 && substr($bytes, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+            return substr($bytes, 12);
+        }
+        return $bytes;
+    }
 
     public static function docEntityCount($entities)
     {
