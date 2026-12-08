@@ -54,7 +54,7 @@ if (isset($_GET['action']) && $_GET['action'] == 'preview' && isset($_GET['api']
             dc.title AS content_title
         FROM documents d
         JOIN documentcontents dc ON dc.docid = d.id
-        JOIN customers c ON c.id = d.customerid
+        JOIN customerview c ON c.id = d.customerid
         JOIN docrights r ON r.doctype = d.type AND r.userid = ' . $userId . '
         LEFT JOIN numberplans n ON n.id = d.numberplanid
         WHERE d.id IN ?
