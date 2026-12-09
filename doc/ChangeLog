@@ -1393,6 +1393,7 @@ version 28-git (????-??-??):
   - bugfix/security/devel: set Secure attribute of session cookies behind trusted TLS proxy [interduo]
   - bugfix/security: sample: deny access to sensitive directories in nginx configuration [interduo]
   - bugfix/security: messages: fix SQL injection through network device recipient filter [interduo]
+  - enhancement: allow to set ticket as periodic and create new events by crontab script [interduo]
 
 version 27.0 (2021-08-20):
 
