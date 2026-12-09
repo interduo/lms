@@ -20,13 +20,6 @@
 		{/if}
 	{/if}
 {/if}
-{if !empty($unsecure_pin_validity)}
-	{capture assign="pin_tip"}{strip}
-		{$pin_tip}
-		<br><br>
-		<strong>{trans("If you leave this field empty, then PIN will not change!")}</strong>
-	{/strip}{/capture}
-{/if}
 <script type="text/javascript" src="js/location_box_expandable.js"></script>
 <style>
 
@@ -391,12 +384,13 @@
 						</TD>
 						<TD>
 							<div class="valign-middle">
-								<input type="text" {if empty($unsecure_pin_validity)} required{/if}
-									name="customerdata[pin]" size="{$pin_max_size}"
-									value="{if $customerinfo.pin && (empty($unsecure_pin_validity) || !$customerinfo.secure_pin)}{$customerinfo.pin}{/if}" {tip trigger="pin"}>
+								<label for="customer-new-pin">{trans("PIN")}</label>
+								<input id="customer-new-pin" type="password" autocomplete="new-password"
+									name="customerdata[pin]" size="{$pin_max_size}" {tip trigger="pin"}>
 								{button type="link" icon="next" id="randomize" tip="Generate PIN"}
 								{hint text=$pin_tip}
 							</div>
+							<small>{trans("If you leave this field empty, then PIN will not change!")}</small>
 						</TD>
 					</TR>
 					<tr>
@@ -759,6 +753,10 @@
 		$('form[name="customeredit"] [name="customerdata[lastname]"]').focus();
 
 		$('[name="customerdata[pin]"]').change(function() {
+			if (!this.value.length) {
+				this.setCustomValidity('');
+				return;
+			}
 			{if empty($unsecure_pin_validity)}
 				if (validate_random_string(this.value, {$pin_min_size}, {$pin_max_size}, '{str_replace("'", "\'", $pin_allowed_characters)}')) {
 					this.setCustomValidity('');
@@ -825,11 +823,11 @@
 				{if empty($unsecure_pin_validity)}
 					$('[name="customerdata[pin]"]').val(
 						generate_random_string({$pin_min_size} +Math.floor(Math.random() * {($pin_max_size - $pin_min_size) + 1}), '{str_replace("'", "\'", $pin_allowed_characters)}')
-					);
+					).trigger('change');
 				{else}
 					$('[name="customerdata[pin]"]').val(
 						generate_random_string({$unsecure_pin_min_size} +Math.floor(Math.random() * {($unsecure_pin_max_size - $unsecure_pin_min_size) + 1}), '{str_replace("'", "\'", $unsecure_pin_allowed_characters)}')
-					);
+					).trigger('change');
 				{/if}
 			});
 		});

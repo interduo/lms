@@ -1,5 +1,4 @@
 <!--// $Id$ //-->
-{$unsecure_pin_validity = intval(ConfigHelper::getConfig('customers.unsecure_pin_validity', ConfigHelper::getConfig('phpui.unsecure_pin_validity', 0, true), true))}
 {$gps_location_url = ConfigHelper::getConfig('phpui.gps_location_url', 'https://www.google.com/maps/place/%location')}
 {$show_numeric_identifiers = ConfigHelper::checkConfig('teryt.show_numeric_identifiers')}
 {$restrictive_sensitive_data_access = ConfigHelper::checkConfig('customers.restrictive_sensitive_data_access')}
@@ -565,35 +564,6 @@
 											</tr>
 										{/if}
 									{/foreach}
-									{if $customerinfo.pin}
-										<tr>
-											<td>
-												{if $customerinfo.secure_pin || $unsecure_pin_validity && $smarty.now - $customerinfo.pinlastchange > $unsecure_pin_validity}
-													{icon name="customer-pin-code" tip="PIN"}
-												{else}
-													{icon name="customer-pin-code" class="lms-ui-button-clipboard" data_clipboard_text=$customerinfo.pin|escape}
-												{/if}
-											</td>
-											<td>
-												{if $customerinfo.secure_pin}
-													{trans("<!pin>(hashed)")}
-												{else}
-													{if $unsecure_pin_validity && $smarty.now - $customerinfo.pinlastchange > $unsecure_pin_validity}
-														<span class="lms-ui-alert">
-															<strong>{trans("<!pin>(expired)")}</strong>
-														</span>
-													{else}
-														{if ConfigHelper::checkConfig('phpui.protect_passwords')}
-															{button icon="clipboard" class="lms-ui-button-clipboard" label="Copy" data_clipboard_text=$customerinfo.pin|escape}
-														{else}
-															{$customerinfo.pin|escape}
-														{/if}
-													{/if}
-												{/if}
-											</td>
-										</tr>
-									{/if}
-
 									{if $customerinfo.rbename != "" || $customerinfo.rbe}
 										<tr>
 											<td class="valign-top">

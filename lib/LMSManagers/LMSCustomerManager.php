@@ -941,7 +941,7 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
 
             if ($this->syslog) {
                 $args[SYSLOG::RES_CUST] = $id;
-                unset($args[SYSLOG::RES_USER]);
+                unset($args[SYSLOG::RES_USER], $args['pin']);
                 $this->syslog->AddMessage(SYSLOG::RES_CUST, SYSLOG::OPER_ADD, $args);
             }
 
@@ -2771,28 +2771,10 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
             }
         }
 
-        $customer = $this->db->GetRow('SELECT ssn, ict, icn, icexpires, pin, pinlastchange FROM customers WHERE id = ?', array($customerdata['id']));
-
-        $unsecure_pin_validity = intval(ConfigHelper::getConfig(
-            'customers.unsecure_pin_validity',
-            ConfigHelper::getConfig(
-                'phpui.unsecure_pin_validity',
-                0,
-                true
-            ),
-            true
-        ));
-        if (empty($unsecure_pin_validity)) {
-            $pinlastchange = $customer['pin'] == $customerdata['pin'] ? $customer['pinlastchange'] : time();
-            $pin = $customerdata['pin'];
-        } else {
-            if (strlen($customerdata['pin'])) {
-                $pinlastchange = time();
-                $pin = $customerdata['pin'];
-            } else {
-                $pinlastchange = $customer['pinlastchange'];
-                $pin = $customer['pin'];
-            }
+        $customer = $this->db->GetRow('SELECT ssn, ict, icn, icexpires FROM customers WHERE id = ?', array($customerdata['id']));
+        $newPin = $customerdata['pin'] ?? '';
+        if (!is_string($newPin)) {
+            return false;
         }
 
         $args = array(
@@ -2808,8 +2790,6 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
             'altname'        => empty($customerdata['altname']) ? null : $customerdata['altname'],
             'message'        => Utils::removeInsecureHtml($customerdata['message']),
             'documentmemo'   => empty($customerdata['documentmemo']) ? null : Utils::removeInsecureHtml($customerdata['documentmemo']),
-            'pin'            => $pin,
-            'pinlastchange'  => $pinlastchange,
             'regon'          => $customerdata['regon'],
             'ict'            => $customerdata['ict'] ?? $customer['ict'],
             'icn'            => $customerdata['icn'] ?? $customer['icn'],
@@ -2824,8 +2804,16 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
             'paytype'        => $customerdata['paytype'] ?: null,
             'flags'          => $flags,
             'origin'         => empty($customerdata['origin']) ? null : intval($customerdata['origin']),
-            SYSLOG::RES_CUST => $customerdata['id']
         );
+        // On unrelated edits leave the stored credential untouched, even if it
+        // was changed concurrently after the administrator opened the form.
+        $pinUpdate = '';
+        if ($newPin !== '') {
+            $pinUpdate = ', pin = ?, pinlastchange = ?';
+            $args['pin'] = $newPin;
+            $args['pinlastchange'] = time();
+        }
+        $args[SYSLOG::RES_CUST] = $customerdata['id'];
 
         $current_addresses = $this->getCustomerAddresses($customerdata['id']);
 
@@ -2864,19 +2852,19 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
         $res = $this->db->Execute(
             'UPDATE customers SET status = ?, type = ?, ten = ?, ssn = ?, moddate = ?NOW?, modid = ?,
             info = ?, notes = ?, lastname=' . ($capitalize_customer_names ? 'UPPER(?)' : '?') . ', name = ?, altname = ?,
-            deleted = 0, message = ?, documentmemo = ?, pin = ?, pinlastchange = ?, regon = ?, ict = ?, icn = ?, icexpires = ?,
-            rbename = ?, rbe = ?, cutoffstop = ?, divisionid = ?, paytime = ?, paytype = ?, flags = ?, origin = ?
+            deleted = 0, message = ?, documentmemo = ?, regon = ?, ict = ?, icn = ?, icexpires = ?,
+            rbename = ?, rbe = ?, cutoffstop = ?, divisionid = ?, paytime = ?, paytype = ?, flags = ?, origin = ?' . $pinUpdate . '
             WHERE id = ?',
             array_values($args)
         );
 
         if ($res) {
-            if ($pin !== $customer['pin'] || $pinlastchange != $customer['pinlastchange']) {
+            if ($newPin !== '') {
                 $this->db->Execute('DELETE FROM up_pin_tokens WHERE customerid = ?', [$customerdata['id']]);
             }
 
             if ($this->syslog) {
-                unset($args[SYSLOG::RES_USER]);
+                unset($args[SYSLOG::RES_USER], $args['pin']);
                 $args['deleted'] = 0;
                 $this->syslog->AddMessage(SYSLOG::RES_CUST, SYSLOG::OPER_UPDATE, $args);
             }
@@ -4086,6 +4074,13 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
 
     public function checkCustomerPin($id, $pin)
     {
+        if (!is_string($pin)) {
+            return trans('Incorrect PIN code!');
+        }
+        if (!empty($id) && $pin === '') {
+            return true;
+        }
+
         $validate_changed_pin = $hashed_oldpin = false;
         $oldpin = '';
 

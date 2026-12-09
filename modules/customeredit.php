@@ -352,7 +352,7 @@ if (!isset($_POST['xjxfun'])) {
 
             Localisation::resetSystemLanguage();
 
-            $pin_check_result = $LMS->checkCustomerPin($customerdata['id'], $customerdata['pin']);
+            $pin_check_result = $LMS->checkCustomerPin($customerdata['id'], $customerdata['pin'] ?? '');
             if (is_string($pin_check_result)) {
                 $error['pin'] = $pin_check_result;
             }
@@ -610,6 +610,7 @@ $customerinfo = $hook_data['customerinfo'];
 
 $SMARTY->assign('xajax', $LMS->RunXajax());
 $SMARTY->assign($LMS->getCustomerPinRequirements());
+unset($customerinfo['pin'], $customerinfo['secure_pin'], $customerinfo['pinlastchange']);
 $SMARTY->assign('customerinfo', $customerinfo);
 $SMARTY->assign('divisions', $LMS->GetDivisions(array('userid' => Auth::GetCurrentUser())));
 $SMARTY->assign('recover', ($action == 'recover' ? 1 : 0));

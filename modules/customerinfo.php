@@ -91,6 +91,7 @@ $hook_data = $LMS->executeHook(
     )
 );
 $customerinfo = $hook_data['customerinfo'];
+unset($customerinfo['pin'], $customerinfo['secure_pin'], $customerinfo['pinlastchange']);
 
 $SMARTY->assign('xajax', $LMS->RunXajax());
 $SMARTY->assign('customerinfo_sortable_order', $SESSION->get_persistent_setting('customerinfo-sortable-order'));
