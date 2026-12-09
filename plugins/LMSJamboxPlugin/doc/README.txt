@@ -37,7 +37,28 @@ jambox.long_timeout (domyślnie: 30 [sekund]) - maksymalny czas przez jaki oczek
 jambox.fake_tariffid (domyślnie: brak) - wskazanie identyfikatora istniejącej taryfy, która będzie ustawiana
 	jako powiązana dla nowo tworzonych pozycji faktur (przydatne przy raportach przychodów UKE)
 jambox.billing_event_filter (domyślnie: brak) - wyrażenie regularne, do którego dopasowywane są
-	z użyciem opisu zdarzenia billingowe, dla których mają zostać wygenerowanie obciążenia
+	z użyciem opisu zdarzenia billingowe, dla których mają zostać wygenerowane obciążenia
+jambox.billing_event_description (domyślnie: %desc, zalecane: %desc (konto %cust_number/%account_id))
+	- szablon opisu pozycji faktury oraz komentarza operacji finansowej tworzonych przez tvbilling.php.
+	Pozwala wskazać, które konto klienta wygenerowało obciążenie (np. zakup usługi premium lub
+	poza abonamentem), gdy klient ma w SMS kilka kont. Dostępne zmienne (pola zwracane przez
+	funkcję API billingEventsGet):
+		%desc - opis obciążenia (be_desc),
+		%account_id - ID konta klienckiego w SMS (account_id),
+		%cust_number - ID klienta w SMS (cust_number); para %cust_number/%account_id odpowiada
+			numerowi konta prezentowanemu na karcie klienta w LMS ("Konto numer"),
+		%selling_date - data sprzedaży w formacie RRRR-MM-DD (be_selling_date),
+		%package_id - identyfikator produktu odpowiedzialnego za wygenerowanie zdarzenia (package_id),
+		%event_id - ID zdarzenia billingowego w SMS (id),
+		%msisdn - numer telefonu usługi MVNO (Jambox Mobile), który wygenerował zdarzenie
+			(patrz niżej); pusty, gdy numeru nie udało się ustalić.
+jambox.billing_event_msisdn_description (domyślnie: wartość jambox.billing_event_description,
+	zalecane: %desc (tel. %msisdn)) - szablon opisu używany zamiast
+	jambox.billing_event_description dla zdarzeń, dla których ustalono numer telefonu MVNO.
+jambox.billing_event_msisdn_lookup (domyślnie: false) - czy skrypt tvbillingimport.php ma
+	ustalać numer telefonu MVNO dla importowanych zdarzeń billingowych (zmienna %msisdn).
+	SMS nie przekazuje numeru w zdarzeniach billingowych, więc po włączeniu tej opcji dla
+	każdego klienta pobierane są aktywne usługi (custGetSubscriptions, pole msisdn).
 jambox.customer_export_confirmation_required (domyślnie: true) - czy po kliknięciu
 	przycisku "Eksport do SMS" wymagane jest potwierdzenie przez użytkownika
 

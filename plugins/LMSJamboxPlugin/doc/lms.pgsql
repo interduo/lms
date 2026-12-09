@@ -14,6 +14,7 @@ CREATE TABLE tv_billingevent (
   be_b2b_netto numeric(12,2) DEFAULT NULL,
   docid integer DEFAULT NULL,
   tv_suspend_billing smallint DEFAULT 0 NOT NULL,
+  msisdn varchar(20) DEFAULT NULL,
   PRIMARY KEY (id),
   CONSTRAINT tv_billingevent_docid_fkey FOREIGN KEY (docid)
   	REFERENCES documents (id) ON UPDATE CASCADE ON DELETE SET NULL

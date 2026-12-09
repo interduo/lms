@@ -1,0 +1,6 @@
+{
+    "require": {
+        "guzzlehttp/guzzle": "^7",
+        "laminas/laminas-xmlrpc": "^3.1"
+    }
+}
