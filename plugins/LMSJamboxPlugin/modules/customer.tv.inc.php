@@ -79,12 +79,48 @@ if (isset($_GET['oper'])) {
                     $accblockednum++;
                 }
             }
+            $api_jobs = array();
             foreach ($customertvjamboxaccounts as $key => $acc) {
-                $stb_list = $LMSTV->AccountGetSTB($customerid, $acc['account_id']);
-                if (!is_array($stb_list)) {
-                    $stb_list = array();
+                $api_jobs['stb' . $key] = array(
+                    'cache' => $LMSTV->tvCacheName('AccountGetSTB', $acc['account_id']),
+                    'method' => 'accountGetSTB',
+                    'params' => array((string) $acc['account_id']),
+                    'tags' => array('customer' . $customerid),
+                );
+                $api_jobs['avail' . $key] = array(
+                    'cache' => $LMSTV->tvCacheName('PackageGetAvail', $acc['account_id']),
+                    'method' => 'packageGetAvail',
+                    'params' => array($acc['account_id']),
+                    'tags' => array('customer' . $customerid),
+                );
+                $subscriptions = (isset($acc['subscriptions']) && is_array($acc['subscriptions']))
+                    ? $acc['subscriptions']
+                    : array();
+                foreach ($subscriptions as $keyp => $pkg) {
+                    $api_jobs['up' . $key . '_' . $keyp] = array(
+                        'cache' => $LMSTV->tvCacheName('GetPackagesForUpgrade', $pkg['subscription_id']),
+                        'method' => 'getPackagesForUpgrade',
+                        'params' => array((string) $pkg['subscription_id']),
+                        'tags' => array('customer' . $customerid),
+                    );
+                    $api_jobs['ex' . $key . '_' . $keyp] = array(
+                        'cache' => $LMSTV->tvCacheName('GetExtraPackagesForSubscription', $pkg['subscription_id']),
+                        'method' => 'getExtraPackagesForSubscription',
+                        'params' => array((string) $pkg['subscription_id']),
+                        'tags' => array('customer' . $customerid),
+                    );
                 }
+            }
+            $prefetched = $LMSTV->fetchManyCached($api_jobs);
+
+            foreach ($customertvjamboxaccounts as $key => $acc) {
+                $stb_list = isset($prefetched['stb' . $key]) && is_array($prefetched['stb' . $key])
+                    ? $prefetched['stb' . $key]
+                    : array();
                 foreach ($stb_list as $keys => $stb) {
+                    if (!is_array($stb)) {
+                        continue;
+                    }
                     foreach ($subnetlist as $keysu => $subnet) {
                         if ($subnet['subnet_id'] == $stb['subnet_id']) {
                             $stb_list[$keys]['subnet_name'] = $subnet['subnet_name'];
@@ -104,13 +140,15 @@ if (isset($_GET['oper'])) {
                         : 0;
                     $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_left'] = $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_max'];
 
-                    /** Wyciąga pakiety do upgradu **/
-                    $pkg_for_upgrade = $LMSTV->GetPackagesForUpgrade($customerid, $pkg['subscription_id']);
+                    $pkg_for_upgrade = isset($prefetched['up' . $key . '_' . $keyp]) ? $prefetched['up' . $key . '_' . $keyp] : array();
                     $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_for_upgrade'] = is_array($pkg_for_upgrade) ? $pkg_for_upgrade : array();
-                    $pkg_extra = $LMSTV->GetExtraPackagesForSubscription($customerid, $pkg['subscription_id']);
+                    $pkg_extra = isset($prefetched['ex' . $key . '_' . $keyp]) ? $prefetched['ex' . $key . '_' . $keyp] : array();
                     $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['pkg_extra'] = is_array($pkg_extra) ? $pkg_extra : array();
 
                     foreach ($stb_list as $keys => $stb) {
+                        if (!is_array($stb)) {
+                            continue;
+                        }
                         if ($stb['cust_order_id'] == $pkg['cust_order_id']) {
                             $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_list'][] = $stb;
                             $customertvjamboxaccounts[$key]['subscriptions'][$keyp]['stb_count']++;
@@ -118,7 +156,7 @@ if (isset($_GET['oper'])) {
                         }
                     }
                 }
-                $can_add = $LMSTV->PackageGetAvail($customerid, $acc['account_id']);
+                $can_add = isset($prefetched['avail' . $key]) ? $prefetched['avail' . $key] : array();
                 $customertvjamboxaccounts[$key]['can_add_package_list'] = is_array($can_add) ? $can_add : array();
             }
 

@@ -11,12 +11,17 @@
 */
 
 use GuzzleHttp\Client as GuzzleHttpClient;
+use GuzzleHttp\Pool as GuzzleHttpPool;
 use GuzzleHttp\Psr7\HttpFactory;
+use GuzzleHttp\Psr7\Request as GuzzleHttpRequest;
 use Laminas\XmlRpc\Client as XmlRpcClient;
+use Laminas\XmlRpc\Request as XmlRpcRequest;
+use Laminas\XmlRpc\Response as XmlRpcResponse;
 
 class send
 {
     private $h = null;
+    private $http = null;
     private $auth_data = null;
     private $server = null;
     private $timeout = 10;
@@ -50,13 +55,11 @@ class send
     private function createClient($timeout)
     {
         $httpFactory = new HttpFactory();
-        $httpClient = new JamboxXmlRpcHttpClient(
-            new GuzzleHttpClient(array(
-                'timeout' => (int) $timeout,
-                'http_errors' => false,
-            )),
-            'LMS SGT'
-        );
+        $this->http = new GuzzleHttpClient(array(
+            'timeout' => (int) $timeout,
+            'http_errors' => false,
+        ));
+        $httpClient = new JamboxXmlRpcHttpClient($this->http, 'LMS SGT');
 
         $client = new XmlRpcClient($this->server, $httpClient, $httpFactory, $httpFactory);
         // SGT API does not need system.* introspection; avoid an extra round-trip per call.
@@ -82,6 +85,63 @@ class send
         } catch (Exception $e) {
             throw new Exception($e->getMessage(), (int) $e->getCode(), $e);
         }
+    }
+
+    /**
+     * Run many XML-RPC calls at once. Keys of $calls are preserved.
+     * Each call is array(method, params). Failures are not thrown.
+     *
+     * @return array<int|string, array{ok: bool, value: mixed}>
+     */
+    public function getMany(array $calls, $concurrency = 8)
+    {
+        $results = array();
+        foreach ($calls as $key => $call) {
+            $results[$key] = array('ok' => false, 'value' => null);
+        }
+        if (!$calls || !$this->http) {
+            return $results;
+        }
+
+        $requests = function () use ($calls) {
+            foreach ($calls as $key => $call) {
+                $params = isset($call[1]) && is_array($call[1]) ? $call[1] : array();
+                array_unshift($params, $this->auth_data);
+                $xml = (string) new XmlRpcRequest($call[0], $params);
+                yield $key => new GuzzleHttpRequest(
+                    'POST',
+                    $this->server,
+                    array(
+                        'Content-Type' => 'text/xml; charset=utf-8',
+                        'Accept' => 'text/xml',
+                        'User-Agent' => 'LMS SGT',
+                    ),
+                    $xml
+                );
+            }
+        };
+
+        $pool = new GuzzleHttpPool($this->http, $requests(), array(
+            'concurrency' => max(1, (int) $concurrency),
+            'fulfilled' => function ($response, $key) use (&$results) {
+                try {
+                    $status = $response->getStatusCode();
+                    if ($status < 200 || $status >= 300) {
+                        return;
+                    }
+                    $parsed = new XmlRpcResponse();
+                    $parsed->loadXml(trim((string) $response->getBody()));
+                    if ($parsed->isFault()) {
+                        return;
+                    }
+                    $results[$key] = array('ok' => true, 'value' => $parsed->getReturnValue());
+                } catch (Exception $e) {
+                }
+            },
+        ));
+        $pool->promise()->wait();
+
+        return $results;
     }
 
     public function dump_backtrace()
@@ -156,6 +216,51 @@ class LMSTV extends LMS
             return array(false, null);
         }
         return array(true, $data);
+    }
+
+    public function tvCacheName($function, $suffix)
+    {
+        return $function . ($this->division_id ? '_' . $this->division_id : '') . '_' . $suffix;
+    }
+
+    /**
+     * Resolve many cached XML-RPC reads in one parallel round.
+     * A job is array(cache, method, params, tags). Failures become an empty array and are not cached.
+     */
+    public function fetchManyCached(array $jobs, $concurrency = 8)
+    {
+        $out = array();
+        $pending = array();
+        foreach ($jobs as $key => $job) {
+            list($hit, $data) = $this->tvCacheLoad($job['cache']);
+            if ($hit && is_array($data)) {
+                $out[$key] = $data;
+                continue;
+            }
+            $pending[$key] = $job;
+        }
+        if (!$pending) {
+            return $out;
+        }
+
+        $calls = array();
+        foreach ($pending as $key => $job) {
+            $calls[$key] = array($job['method'], $job['params']);
+        }
+        $batch = $this->s->getMany($calls, $concurrency);
+        foreach ($pending as $key => $job) {
+            $item = isset($batch[$key]) ? $batch[$key] : array('ok' => false);
+            if (empty($item['ok']) || !is_array($item['value'])) {
+                $out[$key] = array();
+                continue;
+            }
+            $out[$key] = $item['value'];
+            if (!empty($_SESSION['tv_cache'])) {
+                $this->tv_cache->save($item['value'], $job['cache'], $job['tags']);
+            }
+        }
+
+        return $out;
     }
 
 
