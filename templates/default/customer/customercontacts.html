@@ -213,7 +213,7 @@
                                     {/if}
                                     <input type="{$properties.ui.inputtype}"
                                            autocomplete="off"
-                                           value="{$item.contact}"
+                                           value="{$item.contact|escape}"
                                            name="{$formelemprefix}[{$type}s][{$key}][contact]" {tip text=$properties.ui.tip trigger="`$type``$key`"}>
                                 </div>
                                 <div class="contactbox-inner-row-cell-checks">
@@ -230,7 +230,7 @@
                                 </div>
                             </div>
                             <div class="contactbox-inner-row">
-                                    <input type="text" value="{$item.name}" autocomplete="off" name="{$formelemprefix}[{$type}s][{$key}][name]" {tip text="Enter contact name/description (optional)"}>
+                                    <input type="text" value="{$item.name|escape}" autocomplete="off" name="{$formelemprefix}[{$type}s][{$key}][name]" {tip text="Enter contact name/description (optional)"}>
                             </div>
 
 							{if $type == 'email'}

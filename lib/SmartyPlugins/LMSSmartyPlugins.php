@@ -560,7 +560,7 @@ class LMSSmartyPlugins
               <td>' . trans('Name') . '</td>
               <td>
                   <input type="text"   value="' . (!empty($params['location_name']) ? htmlspecialchars($params['location_name']) : '' ) . '" name="' . $input_name_location . '" size="' . self::LOCATION_BOX_INPUT_SIZE . '" data-address="location-name">
-                  <input type="hidden" value="' . ($params['location'] ?? '') . '" name="' . $input_name . '" data-address="location">
+                  <input type="hidden" value="' . htmlspecialchars($params['location'] ?? '', ENT_QUOTES) . '" name="' . $input_name . '" data-address="location">
               </td>
           </tr>';
 
@@ -678,7 +678,7 @@ class LMSSmartyPlugins
         echo '<tr>
               <td class="nobr">' . trans('Postcode') . '</td>
               <td>
-                <input type="text" value="' . (!empty($params['location_zip']) ? $params['location_zip'] : '' ) . '" name="' . $input_name_zip
+                <input type="text" value="' . (!empty($params['location_zip']) ? htmlspecialchars($params['location_zip'], ENT_QUOTES) : '' ) . '" name="' . $input_name_zip
                     . '" data-address="zip" size="7" maxlength="10"' . (!empty($params['location_city_name']) && $zipcode_required ? ' required' : '')
                     . ($zipcode_required ? ' data-required="1"' : '') . '>
                 <a class="zip-code-button" href="#" title="' . trans('Click here to autocomplete zip code') . '">&raquo;&raquo;&raquo;</a>

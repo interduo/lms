@@ -221,7 +221,17 @@ function module_updateusersave()
                 $type = $field == 'phone' ? 'contacts' : $field . 's';
                 $checked_property = $field == 'im' ? 'uid' : $field;
                 foreach ($val as $i => $v) {
-                    $v = trim(htmlspecialchars($v, ENT_NOQUOTES));
+                    $v = trim((string) $v);
+                    if ($v !== '') {
+                        if ($field == 'email' && !check_email($v)) {
+                            $error['email'] = 1;
+                            continue;
+                        } elseif ($field == 'phone' && !preg_match('/^[0-9+\-\s().\/]+$/', $v)) {
+                            $error['phone'] = 1;
+                            continue;
+                        }
+                    }
+                    $v = htmlspecialchars($v, ENT_QUOTES);
                     if (isset($right['edit_contact'])) {
                         if (isset($userinfo[$type][$i]) && $userinfo[$type][$i][$checked_property] != $v) {
                             if ($v) {
@@ -281,7 +291,7 @@ function module_updateusersave()
                 }
                 continue;
             } else {
-                $val = trim(htmlspecialchars($val, ENT_NOQUOTES));
+                $val = trim(htmlspecialchars($val, ENT_QUOTES));
             }
 
             $billing_address_id = null;
