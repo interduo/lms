@@ -642,17 +642,32 @@ function fetch_url($url)
     $host = $url_parsed['host'];
     $path = $url_parsed['path'];
     $port = $url_parsed['port'] ?? 0; //sometimes port is undefined
+    $secure = isset($url_parsed['scheme']) && strtolower($url_parsed['scheme']) == 'https';
 
     if ($port==0) {
-        $port = 80;
+        $port = $secure ? 443 : 80;
     }
-    if ($url_parsed['query'] != '') {
+    if (isset($url_parsed['query']) && $url_parsed['query'] != '') {
         $path .= '?'.$url_parsed['query'];
     }
 
     $request = "GET $path HTTP/1.0\r\nHost: $host\r\n\r\n";
 
-    $fp = @fsockopen($host, $port, $errno, $errstr, 5);
+    $context = stream_context_create(array(
+        'ssl' => array(
+            'verify_peer' => true,
+            'verify_peer_name' => true,
+            'peer_name' => $host,
+        ),
+    ));
+    $fp = @stream_socket_client(
+        ($secure ? 'ssl://' : 'tcp://') . $host . ':' . $port,
+        $errno,
+        $errstr,
+        5,
+        STREAM_CLIENT_CONNECT,
+        $context
+    );
 
     if (!$fp) {
         return false;
@@ -670,12 +685,21 @@ function fetch_url($url)
 
     $body = false;
     $out = '';
+    $status_line = null;
 
     while (!feof($fp)) {
         $s = fgets($fp, 1024);
         $info = stream_get_meta_data($fp);
         if ($info['timed_out']) {
             return false;
+        }
+
+        if (!isset($status_line)) {
+            $status_line = (string) $s;
+            if (!preg_match('#^HTTP/[0-9.]+\s+2[0-9]{2}\b#', $status_line)) {
+                fclose($fp);
+                return false;
+            }
         }
 
         if ($body) {

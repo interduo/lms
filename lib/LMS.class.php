@@ -2926,7 +2926,7 @@ class LMS
         if ($lastcheck + ConfigHelper::getConfig('phpui.check_for_updates_period') < $time) {
             [$v, ] = explode(' ', self::SOFTWARE_VERSION);
 
-            if ($content = fetch_url('http://register.lms.org.pl/update.php?uiid=' . $uiid . '&v=' . $v)) {
+            if ($content = fetch_url('https://register.lms.org.pl/update.php?uiid=' . $uiid . '&v=' . $v)) {
                 if ($lastcheck == 0) {
                     $this->DB->Execute('INSERT INTO dbinfo (keyvalue, keytype) VALUES (?NOW?, ?)', array('last_check_for_updates_timestamp'));
                 } else {
@@ -2934,9 +2934,15 @@ class LMS
                 }
 
                 if (!empty($content)) {
-                    $content = unserialize((string) $content);
+                    $content = @unserialize((string) $content, array('allowed_classes' => false));
+                    if (!is_array($content)) {
+                        $content = false;
+                    } elseif (isset($content['newer_version'])
+                        && (!is_string($content['newer_version']) || !preg_match('/^[0-9A-Za-z.+-]+$/', $content['newer_version']))) {
+                        unset($content['newer_version']);
+                    }
                     if (isset($content['regdata'])) {
-                        $content['regdata'] = unserialize((string) $content['regdata']);
+                        $content['regdata'] = @unserialize((string) $content['regdata'], array('allowed_classes' => false));
 
                         if (is_array($content['regdata']) && !empty($content['regdata'])) {
                             $this->DB->Execute('DELETE FROM dbinfo WHERE keytype LIKE ?', array('regdata_%'));
