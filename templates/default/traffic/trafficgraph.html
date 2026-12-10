@@ -12,7 +12,7 @@
 	function moveGraphByTime(dtime)
 	{
 		document.getElementById('add').value = parseInt(document.getElementById('add').value) + dtime;
-		document.getElementById('table').src = '?m=trafficgraph&nodeid={$nodeid}&bar={$bar}{if $from}&from={$from}{/if}{if $to}&to={$to}{/if}'
+		document.getElementById('table').src = '?m=trafficgraph&nodeid={$nodeid|escape:"javascript"}&bar={$bar|escape:"javascript"}{if $from}&from={$from|escape:"javascript"}{/if}{if $to}&to={$to|escape:"javascript"}{/if}'
 			+ '&add=' + document.getElementById('add').value + '&ts={$smarty.now}';
 	}
 //-->
@@ -22,8 +22,8 @@
 </style>
 </head>
 <body style="text-align: center; margin: 0">
-	<form name="params"><input type="hidden" name="add" id="add" value="{if $add}{$add}{else}0{/if}"></form>
-	<img id="table" src="?m=trafficgraph&nodeid={$nodeid}&bar={$bar}{if $from}&from={$from}{/if}{if $to}&to={$to}{/if}{if $add}&add={$add}{/if}&ts={$smarty.now}" width="{$smarty.const.GRAPH_WIDTH}" height="{$smarty.const.GRAPH_HEIGHT}" alt="">
+	<form name="params"><input type="hidden" name="add" id="add" value="{if $add}{$add|escape}{else}0{/if}"></form>
+	<img id="table" src="?m=trafficgraph&nodeid={$nodeid|escape}&bar={$bar|escape}{if $from}&from={$from|escape}{/if}{if $to}&to={$to|escape}{/if}{if $add}&add={$add|escape}{/if}&ts={$smarty.now}" width="{$smarty.const.GRAPH_WIDTH}" height="{$smarty.const.GRAPH_HEIGHT}" alt="">
 	<div style="height: 16px; margin-top: 3px; font-weight: bold">
 		&laquo;&nbsp;
 		<a href="javascript:moveGraphByTime(-2592000)">1m</a>&nbsp;

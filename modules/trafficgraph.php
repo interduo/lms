@@ -539,13 +539,13 @@ function TrafficGraph($nodeid, $net = null, $customer = null, $bar = null, $from
     imagedestroy($image);
 }
 
-$nodeid = $_GET['nodeid'] ?? 0;
-$bar = $_GET['bar'] ?? null;
-$from = $_GET['from'] ?? null;
-$to = $_GET['to'] ?? null;
-$customer = !empty($_GET['customer']) ? $_GET['customer'] : null;
-$net = !empty($_GET['net']) ? $_GET['net'] : null;
-$add = !empty($_GET['add']) ? $_GET['add'] : null;
+$nodeid = isset($_GET['nodeid']) ? intval($_GET['nodeid']) : 0;
+$bar = isset($_GET['bar']) && in_array($_GET['bar'], array('hour', 'day', 'week', 'month', 'year'), true) ? $_GET['bar'] : null;
+$from = !empty($_GET['from']) ? intval($_GET['from']) : null;
+$to = !empty($_GET['to']) ? intval($_GET['to']) : null;
+$customer = !empty($_GET['customer']) ? intval($_GET['customer']) : null;
+$net = !empty($_GET['net']) ? intval($_GET['net']) : null;
+$add = !empty($_GET['add']) ? intval($_GET['add']) : null;
 
 if (empty($_GET['popup'])) {
     header('Content-type: image/png');
