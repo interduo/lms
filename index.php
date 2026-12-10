@@ -243,6 +243,7 @@ $layout['lmsvr'] = LMS::getSoftwareRevision();
 $layout['dberrors'] = &$DB->GetErrors();
 $layout['dbdebug'] = $DB->GetDebug();
 $layout['popup'] = isset($_GET['popup']);
+$layout['csrf_token'] = $SESSION->getPostToken();
 $layout['url'] = 'http' . (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] == 'on' ? 's' : '') . '://'
     . $_SERVER['HTTP_HOST']
     . substr($_SERVER['REQUEST_URI'], 0, strrpos($_SERVER['REQUEST_URI'], '/') + 1);
@@ -444,6 +445,22 @@ if ($AUTH->islogged) {
         $rights[] = 'auth';
 
         $access->applyMenuPermissions($menu, $rights);
+
+        // destructive modules which have to be called with POST method and valid CSRF token
+        $csrf_protected_modules = array(
+            'configdel',
+            'customerdel',
+            'dbdel',
+            'dbrecover',
+            'nodedel',
+            'userdel',
+        );
+
+        if (($global_allow || $allow) && in_array($module, $csrf_protected_modules, true)
+            && !$SESSION->validatePostToken()) {
+            http_response_code(403);
+            access_denied('Invalid or missing security token!');
+        }
 
         if ($global_allow || $allow) {
             $layout['module'] = $module;

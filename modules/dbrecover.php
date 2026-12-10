@@ -127,6 +127,9 @@ if (isset($_GET['is_sure'])) {
     echo '<H1>'.trans('Database Backup Recovery').'</H1>';
     $timestamp = explode('-', $_GET['db'])[0];
     echo '<P>'.trans('Are you sure, you want to recover database created at $a?', date('Y/m/d H:i.s', $timestamp)).'</P>';
-    echo '<a href="?m=dbrecover&db=' . htmlspecialchars($_GET['db']) . ' &is_sure=1">' . trans('Yes, I am sure.') . '</a>';
+    echo '<form method="post" action="?m=dbrecover&db=' . htmlspecialchars($_GET['db'], ENT_QUOTES)
+        . (empty($_GET['gz']) ? '' : '&gz=1') . '&is_sure=1">'
+        . '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($SESSION->getPostToken(), ENT_QUOTES) . '">'
+        . '<button type="submit">' . trans('Yes, I am sure.') . '</button></form>';
     $SMARTY->display('footer.html');
 }

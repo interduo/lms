@@ -54,7 +54,8 @@
 		discountAmount: {$smarty.const.DISCOUNT_AMOUNT},
 		office2pdfCommand: '{ConfigHelper::getConfig('documents.office2pdf_command', '', true)}',
 		mapCreateNewPointAfterLinkEditStart: {if ConfigHelper::checkConfig('map.create_new_point_after_link_edit_start', ConfigHelper::checkConfig('phpui.map_create_new_point_after_link_edit_start'))}true{else}false{/if},
-		tooltipTimeout: {intval(ConfigHelper::getConfig('phpui.tooltip_timeout', '-1'))}
+		tooltipTimeout: {intval(ConfigHelper::getConfig('phpui.tooltip_timeout', '-1'))},
+		csrfToken: '{if isset($layout.csrf_token)}{$layout.csrf_token}{/if}'
 	};
 
 	var lms = {

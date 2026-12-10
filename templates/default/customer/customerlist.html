@@ -454,7 +454,7 @@
 		$('.delete-customer').click(function () {
 			var name = $(this).closest('tr').attr('data-name');
 			confirmDialog($t("Are you sure, you want to remove customer '$a' from database?\n\nIf that customer have some nodes, they will be also removed and data definitely lost!", name), this).done(function () {
-				location.href = $(this).attr('href');
+				postAction($(this).attr('href'));
 			});
 			return false;
 		});
@@ -462,7 +462,7 @@
 		$('.remove-button').click(function() {
 			var name = $(this).closest('tr').attr('data-name');
 			confirmDialog($t("Do you want to permanently remove $a customer?", name), this).done(function() {
-				location.href = $(this).attr('href');
+				postAction($(this).attr('href'));
 			});
 			return false;
 		});

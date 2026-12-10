@@ -1199,3 +1199,15 @@ function financeRound(value, precision) {
 	roundedValue = roundedValue.toFixed(precision).replace(/[\.]+/, ',');
 	return roundedValue;
 }
+
+function appendCsrfToken(form) {
+	$(form).find('input[name="csrf_token"]').remove();
+	$('<input type="hidden" name="csrf_token">').val(lmsSettings.csrfToken).appendTo(form);
+	return form;
+}
+
+function postAction(url) {
+	var form = $('<form method="post" style="display: none;"></form>').attr('action', url);
+	appendCsrfToken(form);
+	form.appendTo('body').submit();
+}

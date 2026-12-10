@@ -290,7 +290,7 @@
 	$('.delete-node').click(function() {
 		var name = $(this).closest('tr').attr('data-name');
 		confirmDialog($t("Are you sure, you want to delete node '$a' from database?", name), this).done(function() {
-			location.href = $(this).attr('href');
+			postAction($(this).attr('href'));
 		});
 		return false;
 	});

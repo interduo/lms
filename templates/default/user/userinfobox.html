@@ -358,7 +358,7 @@
 
 	$('#delete-user').click(function() {
 		confirmDialog($t("Are you sure, you want to irreversibly delete that user account?"), this).done(function() {
-			location.href = $(this).attr('data-href');
+			postAction($(this).attr('data-href'));
 		});
 		return false;
 	});

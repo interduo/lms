@@ -350,7 +350,7 @@ $(function() {
 	$('.delete-config').click(function() {
 		var name = $(this).closest('tr').attr('data-name');
 		confirmDialog($t("Are you sure, you want to delete option \'$a\' from database?\n\nIf option has related options this action will remove all of them.", name), this).done(function() {
-				location.href = $(this).attr('href');
+				postAction($(this).attr('href'));
 			});
 		return false;
 	});
@@ -361,6 +361,7 @@ $(function() {
 			return;
 		}
 		confirmDialog($t("Are you sure, you want to delete all selected options from database?"), this).done(function () {
+			appendCsrfToken($(document.configform));
 			document.configform.action="?m=configdel";
 			document.configform.submit();
 			return;

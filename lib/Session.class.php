@@ -375,6 +375,18 @@ class Session
 
     // regenerate the session identifier while keeping session content,
     // to prevent session fixation across a privilege change (e.g. login)
+    public function getPostToken()
+    {
+        return $this->SID ? hash_hmac('sha256', 'lms-csrf', $this->SID) : null;
+    }
+
+    public function validatePostToken()
+    {
+        $token = $this->getPostToken();
+        return $_SERVER['REQUEST_METHOD'] === 'POST' && is_string($token) && is_string($_POST['csrf_token'] ?? null)
+            && hash_equals($token, $_POST['csrf_token']);
+    }
+
     public function regenerateSID()
     {
         $oldSID = $this->SID;
