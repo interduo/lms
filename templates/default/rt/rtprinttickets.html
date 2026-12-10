@@ -53,7 +53,7 @@
 			{if $ticket.phones}<BR>{trans("phone:")} {$ticket.phones}{/if}
 			{if $ticket.emails}<BR>{trans("email:")} {$ticket.emails}{/if}
 			{else}
-			{$ticket.requestor|truncate:"50":"&hellip;":true}
+			{$ticket.requestor|trunescape:50}
 			{/if}
 		</TD>
 	</TR>

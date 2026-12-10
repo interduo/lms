@@ -90,8 +90,8 @@
 				<div class="valign-middle">
 					<textarea name="message[body]" id="message-body" cols="75" rows="10"
 						{tip class="lms-ui-wysiwyg-editor lms-ui-helpdesk" text="Enter message content" trigger="body"}
-						{if isset($message.wysiwyg.body)} data-wysiwyg="{$message.wysiwyg.body}"{/if}
-						>{$message.body}</textarea>
+						{if isset($message.wysiwyg.body)} data-wysiwyg="{$message.wysiwyg.body|escape}"{/if}
+						>{$message.body|escape}</textarea>
 					{speech_recognition target="#message-body"}
 				</div>
 			{/box_row}
@@ -140,8 +140,8 @@
 						<input type="checkbox" name="message[contacts][mails][{$contact.contact|escape}]" value="{$contact.contact|escape}"
 							class="mail-contact"
 							{if $contact.checked} checked{/if}>
-						{$contact.contact}{if $contact.name} ({$contact.name}){/if}
-						<input type="hidden" name="message[contacts][mailsources][{$contact.contact|escape}]" value="{$contact.source}">
+						{$contact.contact|escape}{if $contact.name} ({$contact.name|escape}){/if}
+						<input type="hidden" name="message[contacts][mailsources][{$contact.contact|escape}]" value="{$contact.source|escape}">
 						<input type="hidden" name="message[contacts][mailnames][{$contact.contact|escape}]" value="{$contact.name|escape}">
 						<input type="hidden" name="message[contacts][maildisplays][{$contact.contact|escape}]" value="{$contact.display|escape}">
 					</label>
@@ -160,10 +160,10 @@
 			{box_row id="smsnotify-contacts" visible=!empty($message.smsnotify)}
 				{foreach $contacts.phones as $contact}
 					<label>
-						<input type="checkbox" name="message[contacts][phones][{$contact.contact}]" value="{$contact.contact}"
+						<input type="checkbox" name="message[contacts][phones][{$contact.contact|escape}]" value="{$contact.contact|escape}"
 							class="sms-contact"
 							{if $contact.checked} checked{/if}>
-						{$contact.contact}{if $contact.name} ({$contact.name}){/if}
+						{$contact.contact|escape}{if $contact.name} ({$contact.name|escape}){/if}
 					</label>
 				{/foreach}
 			{/box_row}

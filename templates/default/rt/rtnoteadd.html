@@ -45,7 +45,7 @@
 				<div class="valign-middle">
 					<textarea name="note[body]" id="note-body" cols="50" rows="5" form="note-form"
 						{tip text="Enter note content" trigger="body"}
-						>{$note.body}</textarea>
+						>{$note.body|escape}</textarea>
 					{speech_recognition target="#note-body"}
 				</div>
 			</td>

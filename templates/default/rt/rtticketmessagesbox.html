@@ -197,8 +197,8 @@
 											{/if}
 											{if $message.phonefrom}
 												{icon name="phone"}
-												<A class="phone_number" href="tel:{$message.phonefrom}">
-													{$message.phonefrom}
+												<A class="phone_number" href="tel:{$message.phonefrom|escape}">
+													{$message.phonefrom|escape}
 												</A>
 											{/if}
 										{else}

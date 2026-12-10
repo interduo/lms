@@ -172,7 +172,7 @@
 						<label for="requestor_name">{trans("Name")}</label>
 					</div>
 					<div class="lms-ui-box-row-field">
-						<input type="text" name="ticket[requestor_name]" id="requestor_name" value="{$ticket.requestor_name}" {tip trigger="requestor_name"}>
+						<input type="text" name="ticket[requestor_name]" id="requestor_name" value="{$ticket.requestor_name|escape}" {tip trigger="requestor_name"}>
 					</div>
 				</div>
 				<div class="lms-ui-box-row indicated-person">
@@ -181,13 +181,13 @@
 					</div>
 					<div class="lms-ui-box-row-field">
 						<input type="hidden" name="ticket[requestor_customer_mail]" id="requestor_customer_mail"
-							value="{$ticket.requestor_customer_mail}">
+							value="{$ticket.requestor_customer_mail|escape}">
 						<input type="hidden" name="ticket[requestor_mail]" id="requestor_mail"
-							value="{$ticket.requestor_mail}">
+							value="{$ticket.requestor_mail|escape}">
 						<select id="requestor_mail_combobox" autocomplete="off"
-								data-value="{$ticket.requestor_mail}"
+								data-value="{$ticket.requestor_mail|escape}"
 								data-alt-invalid-field="#requestor_mail"
-								data-id-value="{$ticket.requestor_customer_mail}"
+								data-id-value="{$ticket.requestor_customer_mail|escape}"
 								data-alt-field="#requestor_customer_mail"
 								{tip class="lms-ui-combobox" trigger="requestor_mail"}>
 							{foreach $customercontacts.emails as $item}
@@ -203,13 +203,13 @@
 					</div>
 					<div class="lms-ui-box-row-field">
 						<input type="hidden" name="ticket[requestor_customer_phone]" id="requestor_customer_phone"
-							value="{$ticket.requestor_customer_phone}">
+							value="{$ticket.requestor_customer_phone|escape}">
 						<input type="hidden" name="ticket[requestor_phone]" id="requestor_phone"
-							value="{$ticket.requestor_phone}">
+							value="{$ticket.requestor_phone|escape}">
 						<select id="requestor_phone_combobox" autocomplete="off"
-							data-value="{$ticket.requestor_phone}"
+							data-value="{$ticket.requestor_phone|escape}"
 							data-alt-invalid-field="#requestor_phone"
-							data-id-value="{$ticket.requestor_customer_phone}"
+							data-id-value="{$ticket.requestor_customer_phone|escape}"
 							data-alt-field="#requestor_customer_phone"
 							{tip class="lms-ui-combobox" trigger="requestor_phone"}>
 							{foreach $customercontacts.phones as $item}
@@ -233,8 +233,8 @@
 				<div class="valign-middle">
 					<textarea name="ticket[body]" id="ticket-body" cols="50" rows="5"
 						{tip class="lms-ui-wysiwyg-editor lms-ui-helpdesk" text="Enter ticket content" trigger="body"}
-						{if isset($ticket.wysiwyg.body)} data-wysiwyg="{$ticket.wysiwyg.body}"{/if}
-						>{$ticket.body}</textarea>
+						{if isset($ticket.wysiwyg.body)} data-wysiwyg="{$ticket.wysiwyg.body|escape}"{/if}
+						>{$ticket.body|escape}</textarea>
 					{speech_recognition target="#ticket-body"}
 				</div>
 			{/box_row}

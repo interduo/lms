@@ -70,7 +70,7 @@
 				<A href="mailto:{$message.mailfrom|escape}">{$message.mailfrom|escape}</A>
 			{elseif $message.phonefrom}
 				{icon name="phone"}
-				<A class="phone_number" href="tel:{$message.phonefrom}">{$message.phonefrom}</A>
+				<A class="phone_number" href="tel:{$message.phonefrom|escape}">{$message.phonefrom|escape}</A>
 			{else}
 				{$message.requestor|escape}
 			{/if}
