@@ -187,7 +187,7 @@ function module_main()
                                 if (isset($allowed_file_types[$type])) {
                                     $files[] = array(
                                         'tmpname' => null,
-                                        'filename' => $filename,
+                                        'filename' => preg_replace('/[^\w.\-]/u', '_', basename($filename)),
                                         'name' => $_FILES['files']['tmp_name'][$fileidx],
                                         'type' => $type,
                                         'md5sum' => md5_file($_FILES['files']['tmp_name'][$fileidx]),

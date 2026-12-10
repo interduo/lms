@@ -93,6 +93,11 @@ function smarty_function_documentview($params, $template)
         }
     }
 
+    $id = htmlspecialchars($id, ENT_QUOTES);
+    $name = htmlspecialchars($name, ENT_QUOTES);
+    $url = htmlspecialchars($url, ENT_QUOTES);
+    $type = htmlspecialchars($type, ENT_QUOTES);
+
     $result .= '<span class="documentview">';
 
     $result .= '<div class="documentviewdialog" id="documentviewdialog-' . $id . '" title="' . $name . '" style="display: none;"'

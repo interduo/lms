@@ -913,7 +913,7 @@
 									{button type="link" icon="trash" class="file-delete" style="{if $deleted} display: none;{/if}"}
 									{button type="link" icon="restore" class="file-restore" visible="false" style="{if !$deleted} display: none;{/if}"}
 									{capture assign="filename"}
-										{$file.filename|escape} ({$file.sizestr})
+										{$file.filename} ({$file.sizestr})
 									{/capture}
 									{documentview
 										id="file-{$file.id}"
