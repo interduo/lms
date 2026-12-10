@@ -102,14 +102,14 @@
 					</td>
 					<td class="text-left">
 						{if $item.customer}
-							{$item.customer}
+							{$item.customer|escape}
 						{elseif $item.customerid}
 							{$cust = $item.customerid}
-							{$customerlist.$cust.customername}
+							{$customerlist.$cust.customername|escape}
 						{/if}
 					 </td>
 					<td class="text-left">
-						{$item.description}
+						{$item.description|escape}
 					</td>
 					<td class="text-left lms-ui-multi-check-ignore">
 						{customerlist form="cashimport" customers=$customerlist selected=$item.customerid
@@ -220,7 +220,7 @@
 															{trans("Customer:")}
 														</td>
 														<td>
-															{$item.customer}{if $item.customerid} ({$item.customerid|string_format:"%04d"}){/if}
+															{$item.customer|escape}{if $item.customerid} ({$item.customerid|string_format:"%04d"}){/if}
 														</td>
 													</tr>
 												{/if}
@@ -240,13 +240,13 @@
 															{trans("Description:")}
 														</td>
 														<td>
-															{$item.comment}
+															{$item.comment|escape}
 														</td>
 													</tr>
 												{/if}
 											</table>
 										{else}
-											{$item}
+											{$item|escape}
 										{/if}
 									</td>
 								</tr>

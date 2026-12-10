@@ -91,11 +91,11 @@
 				{/if}
 			</TD>
 			<TD ALIGN="LEFT">
-				<b>{$item.customername}</b>
+				<b>{$item.customername|escape}</b>
 				{if !$hideid}(#{$item.customerid}){/if}
 				{if !$hideaddress}
 					<br>
-					{$item.address}, {if strlen($item.zip)}{$item.zip} {/if}{$item.city}
+					{$item.address|escape}, {if strlen($item.zip)}{$item.zip|escape} {/if}{$item.city|escape}
 				{/if}
 				{if !$hidessnten
 					&& ($item.ctype == $smarty.const.CTYPES_PRIVATE && strlen($item.ssn)
@@ -109,7 +109,7 @@
 				{/if}
 			</TD>
 			<TD ALIGN="LEFT">
-				{$item.comment|wordwrap:42:"<br />\n"}
+				{$item.comment|escape|wordwrap:42:"<br />\n"}
 			</TD>
 		</TR>
 	{foreachelse}
