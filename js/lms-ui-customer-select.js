@@ -51,14 +51,14 @@ function __getCustomerName(elem) {
 
     __getCustomerNames([ $(elem).val() ], function(data, textStatus, jqXHR) {
         if (typeof data.error !== 'undefined') {
-            $(elem).closest('.lms-ui-customer-select-container').find('.lms-ui-customer-select-name').html( data.error );
+            $(elem).closest('.lms-ui-customer-select-container').find('.lms-ui-customer-select-name').text(data.error);
             return 0;
         }
 
         var container = $(elem).closest('.lms-ui-customer-select-container');
         container.find('.lms-ui-customer-select-name').html(data.customernames[$(elem).val()] === undefined ? ''
-            : '<a href="?m=customerinfo&id=' + $(elem).val() + '">' + (container.attr('data-show-id') ? '(#' + $(elem).val() + ') ' : '') +
-            data.customernames[$(elem).val()] + '</a>');
+            : '<a href="?m=customerinfo&id=' + escapeHtml($(elem).val()) + '">' + (container.attr('data-show-id') ? '(#' + escapeHtml($(elem).val()) + ') ' : '') +
+            escapeHtml(data.customernames[$(elem).val()]) + '</a>');
     });
 
     //$(elem).trigger('change');
@@ -155,7 +155,7 @@ function initCustomerList(selector)
                     autoSubmitForm: false,
                     onSubmit: function (data) {
                         suggestionInput.val('');
-                        customerNameLink.find('a').attr('href', data.action).html(data.name);
+                        customerNameLink.find('a').attr('href', data.action).text(data.name);
                         input.val(data.id).trigger('change');
                     }
                 });
@@ -188,14 +188,14 @@ function initCustomerList(selector)
                     }
 
                     if (data.error != undefined) {
-                        $(elem).closest('.lms-ui-customer-select-container').find('.lms-ui-customer-select-name').html( data.error );
+                        $(elem).closest('.lms-ui-customer-select-container').find('.lms-ui-customer-select-name').text(data.error);
                         return 0;
                     }
 
                     var container = $(elem).closest('.lms-ui-customer-select-container');
                     container.find('.lms-ui-customer-select-name').html(data.customernames[$(elem).val()] === undefined ?
-                        '' : '<a href="?m=customerinfo&id=' + $(elem).val() + '">' + (container.attr('data-show-id') ? '(#' + $(elem).val() + ') ' : '') +
-                        data.customernames[$(elem).val()] + '</a>');
+                        '' : '<a href="?m=customerinfo&id=' + escapeHtml($(elem).val()) + '">' + (container.attr('data-show-id') ? '(#' + escapeHtml($(elem).val()) + ') ' : '') +
+                        escapeHtml(data.customernames[$(elem).val()]) + '</a>');
                 });
             });
 

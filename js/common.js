@@ -832,7 +832,9 @@ function getCustomerAddresses( id, on_success ) {
         async  : async
     }).done(function(data) {
         $.each( data, function( i, v ) {
-            data[i].location = $("<div/>").html( v.location ).text();
+            // decode HTML entities in inert document (detached element would execute event handlers)
+            data[i].location = typeof v.location === 'string' && v.location.length ?
+                new DOMParser().parseFromString(v.location, 'text/html').documentElement.textContent : '';
         });
         if (async) {
             on_success(data);

@@ -448,12 +448,12 @@ function CustomerAssignmentHelper(options) {
 								(("snodes" in selected) && (schemaid in selected.snodes) && (label in selected.snodes[schemaid]) &&
 								(selected.snodes[schemaid][label].indexOf(node.id) > -1) ? ' selected' : '') +
 								' data-tariffaccess="' + node.authtype + '"' +
-								' data-location="' + location + '"' +
-								' data-html-content="<strong>' + node.name + '</strong>' +
-								' (' + nodeid + ')' + (location.length ? ' / ' + location : '') + '"';
+								' data-location="' + escapeHtml(location) + '"' +
+								' data-html-content="' + escapeHtml('<strong>' + escapeHtml(String(node.name)) + '</strong>' +
+								' (' + nodeid + ')' + (location.length ? ' / ' + escapeHtml(location) : '')) + '"';
 							options += '>';
-							options += node.name + ' (' + nodeid + ')' +
-								(location.length ? ' / ' + location : '');
+							options += escapeHtml(String(node.name)) + ' (' + nodeid + ')' +
+								(location.length ? ' / ' + escapeHtml(location) : '');
 							options += '</option>';
 						});
 
@@ -476,12 +476,13 @@ function CustomerAssignmentHelper(options) {
 								(("snodes" in selected) && (schemaid in selected.snodes) && (label in selected.snodes[schemaid]) &&
 								(selected.snodes[schemaid][label].indexOf(node.id) > -1) ? ' selected' : '') +
 								' data-tariffaccess="' + node.authtype + '"' +
-								' data-location="' + location + '"' +
-								' data-html-content="<strong>' + node.name + '</strong>' +
-								' (' + nodeid + ')' + ' / ' + node.netdev_name + (location.length ? ' / ' + location : '') + '"';
+								' data-location="' + escapeHtml(location) + '"' +
+								' data-html-content="' + escapeHtml('<strong>' + escapeHtml(String(node.name)) + '</strong>' +
+								' (' + nodeid + ')' + ' / ' + escapeHtml(String(node.netdev_name)) +
+								(location.length ? ' / ' + escapeHtml(location) : '')) + '"';
 							options += '>';
-							options += node.name + ' (' + nodeid + ')' +
-								(location.length ? ' / ' + location : '');
+							options += escapeHtml(String(node.name)) + ' (' + nodeid + ')' +
+								(location.length ? ' / ' + escapeHtml(location) : '');
 							options += '</option>';
 						});
 
@@ -503,11 +504,12 @@ function CustomerAssignmentHelper(options) {
 								options += '<option value="' + phone.id + '"' +
 									(("sphones" in selected) && (schemaid in selected.sphones) && (label in selected.sphones[schemaid]) &&
 									(selected.sphones[schemaid][label].indexOf(phone.id) > -1) ? ' selected' : '') +
-									' data-location="' + location + '"' +
-									' data-html-content="<strong>' + phone.phone + '</strong>' +
-									' / ' + account.login + (location.length ? ' / ' + location : '') + '"';
+									' data-location="' + escapeHtml(location) + '"' +
+									' data-html-content="' + escapeHtml('<strong>' + escapeHtml(String(phone.phone)) + '</strong>' +
+									' / ' + escapeHtml(String(account.login)) + (location.length ? ' / ' + escapeHtml(location) : '')) + '"';
 								options += '>';
-								options += phone.phone + ' / ' + account.login + (location.length ? ' / ' + location : '');
+								options += escapeHtml(String(phone.phone)) + ' / ' + escapeHtml(String(account.login)) +
+									(location.length ? ' / ' + escapeHtml(location) : '');
 								options += '</option>';
 							});
 						});
