@@ -95,6 +95,20 @@ function decode_filename($encoded_filename)
     return $filename;
 }
 
+function sanitize_filename($filename)
+{
+    $filename = str_replace('\\', '/', $filename);
+    $basename = basename($filename);
+    $filename = preg_replace('/[^\p{L}\p{N}\.\-_ ]+/u', '_', $basename);
+    if (!isset($filename)) {
+        // invalid UTF-8 sequence
+        $filename = preg_replace('/[^A-Za-z0-9\.\-_ ]+/', '_', $basename);
+    }
+    $filename = ltrim(trim($filename), '.');
+
+    return strlen($filename) ? $filename : null;
+}
+
 foreach ($posts as $postid) {
     $files = array();
     $post = imap_fetchstructure($ih, $postid);
@@ -206,7 +220,11 @@ foreach ($posts as $postid) {
         if ($stdout) {
             $import_file = 'php://stdout';
         } else {
-            $import_file = $file['name'];
+            $import_file = sanitize_filename($file['name']);
+            if (!isset($import_file)) {
+                echo "Skipping attachment with invalid file name!" . PHP_EOL;
+                continue;
+            }
             if (file_exists($import_file)) {
                 if (preg_match('/^(?<name>.+)\.(?<extension>[^\.]+)$/', $import_file, $m)) {
                     $name = $m['name'];

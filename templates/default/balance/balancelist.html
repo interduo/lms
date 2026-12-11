@@ -168,7 +168,7 @@
 				<option value="cashimport"{if $listdata.cat == "cashimport"} selected{/if}>{trans("cash import file")}</option>
 			</select>
 			<input type="text" name="search" id="search"
-				value="{if $listdata.cat == 'cashimport' && isset($sourcefilename)}{$sourcefilename}{else}{$listdata.search}{/if}"
+				value="{if $listdata.cat == 'cashimport' && isset($sourcefilename)}{$sourcefilename|escape}{else}{$listdata.search}{/if}"
 				size="15" {tip text="Enter value of searching data and select category"}>
 			<label>
 				{trans("Type")}

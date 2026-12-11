@@ -189,7 +189,7 @@
 							{$lines = $file.lines}
 							<tr class="lms-ui-distinguished-row" >
 								<td colspan="2">
-									{t a=$filename}File $a:{/t}
+									{t a=$filename|escape}File $a:{/t}
 								</td>
 							</tr>
 							{foreach $lines as $key => $item}
@@ -345,7 +345,7 @@
 						{foreach $sourcefiles as $item}
 						<tr>
 							<td class="bold nobr">{$item.idate|date_format:"Y-m-d H:i"}</td>
-							<td><a href="?m=balancelist&sourcefileid={$item.id}">{$item.name}</a></td>
+							<td><a href="?m=balancelist&sourcefileid={$item.id}">{$item.name|escape}</a></td>
 							<td class="text-center nobr">{$item.username}</td>
 							<td class="text-center">{$item.count|default:0}</td>
 							<td class="text-right">
