@@ -74,6 +74,18 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
         return !empty($result);
     }
 
+    private static function formatContainerDescription($description)
+    {
+        // escape description before line breaks are inserted as HTML
+        return implode(
+            '<br>',
+            array_map(
+                'htmlspecialchars',
+                explode("\n", wordwrap((string) $description, 120, "\n", true))
+            )
+        );
+    }
+
     public function GetFileContainers($type, $id)
     {
         if (!preg_match('/^[a-z0-9_]+$/', $type)) {
@@ -120,7 +132,8 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
                         'netnodeid' => $containerFile['netnodeid'],
                         'messageid' => $containerFile['messageid'],
                         'netdevmodelid' => $containerFile['netdevmodelid'],
-                        'description' => wordwrap($containerFile['description'], 120, '<br>', true),
+                        'description' => self::formatContainerDescription($containerFile['description']),
+                        'description_raw' => $containerFile['description'],
                         'files' => [],
                         'images' => [],
                     ];
@@ -145,7 +158,8 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
                     $result[$containerFile[$type]][$containerFile['containerid']]['images'][] = [
                         'image' => $url,
                         'thumb' => $url . '&thumbnail=200',
-                        'title' => $containerFile['filename'],
+                        // Galleria renders image titles as HTML
+                        'title' => htmlspecialchars($containerFile['filename']),
                     ];
                 }
             }
@@ -170,7 +184,8 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
             }
 
             foreach ($result as &$container) {
-                $container['description'] = wordwrap($container['description'], 120, '<br>', true);
+                $container['description_raw'] = $container['description'];
+                $container['description'] = self::formatContainerDescription($container['description']);
                 $container['files'] = $this->db->GetAll(
                     'SELECT *
                     FROM files
@@ -191,7 +206,8 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
                         $container['images'][] = array(
                             'image' => $url,
                             'thumb' => $url . '&thumbnail=200',
-                            'title' => $file['filename'],
+                            // Galleria renders image titles as HTML
+                            'title' => htmlspecialchars($file['filename']),
                         );
                     }
                 }
