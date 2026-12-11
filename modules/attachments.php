@@ -83,27 +83,49 @@ if (isset($_GET['attachmentaction'])) {
                 die;
             }
 
-            if (!preg_match('/^text/i', $file['contenttype'])) {
-                $pdf = preg_match('/pdf/i', $file['contenttype']);
+            $contenttype = strtolower(trim(explode(';', $file['contenttype'])[0]));
+            if (!preg_match('#^[a-z0-9][a-z0-9!\#$&^_.+-]*/[a-z0-9][a-z0-9!\#$&^_.+-]*$#', $contenttype)) {
+                $contenttype = 'application/octet-stream';
+            }
+            $filename = $file['filename'];
+            $content_disposition = function ($disposition, $filename) {
+                $ascii_filename = preg_replace('/[^\x20-\x7e]|["\\\\]/', '_', $filename);
+                return 'Content-Disposition: ' . $disposition . '; filename="' . $ascii_filename . '"; filename*=UTF-8\'\'' . rawurlencode($filename);
+            };
+
+            // uploaded files must never be interpreted as active content (HTML, SVG, ...) in LMS origin
+            header('X-Content-Type-Options: nosniff');
+
+            if (strpos($contenttype, 'text/') === 0) {
+                header('Content-Type: text/plain');
+                header('Content-Security-Policy: sandbox; default-src \'none\'');
+                header($content_disposition(isset($_GET['save']) ? 'attachment' : 'inline', $filename));
+            } else {
+                $pdf = $contenttype == 'application/pdf';
                 if (!isset($_GET['save'])) {
                     if ($pdf) {
-                        header('Content-Type: ' . $file['contenttype']);
-                        header('Content-Disposition: inline; filename="'.$file['filename'] . '"');
+                        header('Content-Type: application/pdf');
+                        header($content_disposition('inline', $filename));
                         header('Content-Transfer-Encoding: binary');
                         header('Content-Length: ' . filesize($file['filepath']));
                     } else {
                         if (isset($_GET['thumbnail']) && ($width = intval($_GET['thumbnail'])) > 0
-                            && class_exists('Imagick') && strpos($file['contenttype'], 'image/') === 0) {
+                            && class_exists('Imagick') && strpos($contenttype, 'image/') === 0) {
                             $imagick = new \Imagick($file['filepath']);
                             $imagick->scaleImage($width, 0);
-                            header('Content-Type: ' . $file['contenttype']);
+                            if (in_array($contenttype, array('image/jpeg', 'image/png', 'image/gif', 'image/webp'))) {
+                                header('Content-Type: ' . $contenttype);
+                            } else {
+                                $imagick->setImageFormat('png');
+                                header('Content-Type: image/png');
+                            }
+                            header('Content-Security-Policy: sandbox; default-src \'none\'');
                             echo $imagick->getImageBlob();
                             die;
                         } else {
                             $office2pdf_command = ConfigHelper::getConfig('documents.office2pdf_command', '', true);
 
                             if (!empty($office2pdf_command) && !empty($_GET['preview-type']) && $_GET['preview-type'] == 'office') {
-                                $filename = $file['filename'];
                                 $i = strpos($filename, '.');
                                 if ($i !== false) {
                                     $extension = mb_substr($filename, $i + 1);
@@ -115,7 +137,7 @@ if (isset($_GET['attachmentaction'])) {
 
                                 header('Content-Type: application/pdf');
                                 header('Cache-Control: private');
-                                header('Content-Disposition: inline; filename=' . $filename);
+                                header($content_disposition('inline', $filename));
 
                                 echo Utils::office2pdf(array(
                                     'content' => file_get_contents($file['filepath']),
@@ -125,14 +147,14 @@ if (isset($_GET['attachmentaction'])) {
                                 ));
                                 die;
                             } else {
-                                header('Content-Type: ' . $file['contenttype']);
-                                header('Content-Disposition: attachment; filename="' . $file['filename'] . '"');
+                                header('Content-Type: ' . $contenttype);
+                                header($content_disposition('attachment', $filename));
                             }
                         }
                     }
                 } else {
-                    header('Content-Type: ' . $file['contenttype']);
-                    header('Content-Disposition: attachment; filename="' . $file['filename'] . '"');
+                    header('Content-Type: ' . $contenttype);
+                    header($content_disposition('attachment', $filename));
                 }
                 header('Pragma: public');
             }
