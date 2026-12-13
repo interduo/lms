@@ -140,7 +140,12 @@
 			{$config.var}
 		</TD>
 		<TD>
-			{$config.value|escape}
+			{if $config.sensitive}
+				{button icon="clipboard" label="Copy to clipboard" class="lms-ui-button-clipboard"
+					data_clipboard_text=$config.value|escape}
+			{else}
+				{$config.value|escape}
+			{/if}
 		</TD>
 		<TD>
 			{$config.description|truncate:5000:"&hellip;"}

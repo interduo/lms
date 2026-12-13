@@ -199,6 +199,9 @@ function GetConfigList()
         $markdown_documentation = Utils::LoadMarkdownDocumentation();
 
         foreach ($config as $idx => &$item) {
+            // "pass" also matches "password" and "passwd".
+            $item['sensitive'] = preg_match('/pass|token|key|secret/i', $item['var']) === 1;
+
             if (isset($markdown_documentation[$item['section']][$item['var']])) {
                 $item['description'] = Utils::MarkdownToHtml($markdown_documentation[$item['section']][$item['var']]);
             } else if (isset($configuration_variables[$item['section']][$item['var']])) {
