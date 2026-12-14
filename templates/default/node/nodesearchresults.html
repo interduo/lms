@@ -81,7 +81,7 @@
 		</TD>
 		<TD class="nobr">
 			<a href="?m=nodeset&amp;id={$nodelist[nodelist].id}"><img src="img/{if ! $nodelist[nodelist].access}no{/if}access.gif" ALT="{if ! $nodelist[nodelist].access}{trans("Disconnect")}{else}{trans("Connect")}{/if}"></A>
-			<a href="?m=nodewarn&amp;id={$nodelist[nodelist].id}"><img src="img/warning{if ! $nodelist[nodelist].warning}off{else}on{/if}.gif" ALT="{if ! $nodelist[nodelist].warning}{trans("Enable notices")}{else}{trans("Disable notices")}{/if}"></A>
+			<a onclick="return lmsPostNodeAction(this.href);" href="?m=nodewarn&amp;id={$nodelist[nodelist].id}"><img src="img/warning{if ! $nodelist[nodelist].warning}off{else}on{/if}.gif" ALT="{if ! $nodelist[nodelist].warning}{trans("Enable notices")}{else}{trans("Disable notices")}{/if}"></A>
 			<a class="delete-node" href="?m=nodedel&id={$nodelist[nodelist].id}"><img src="img/delete.gif" alt="{trans("Delete")}" title="{trans("Delete")}"></A>
 			<a href="?m=nodeedit&amp;id={$nodelist[nodelist].id}"><img src="img/edit.gif" ALT="{trans("Edit")}"></A>
 			<a href="?m=nodeinfo&amp;id={$nodelist[nodelist].id}"><img src="img/info.gif" ALT="{trans("Info")}"></A>
@@ -290,7 +290,7 @@
 	$('.delete-node').click(function() {
 		var name = $(this).closest('tr').attr('data-name');
 		confirmDialog($t("Are you sure, you want to delete node '$a' from database?", name), this).done(function() {
-			location.href = $(this).attr('href');
+			lmsPostNodeAction($(this).attr('href'));
 		});
 		return false;
 	});

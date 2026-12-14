@@ -510,7 +510,7 @@
 											{if $disable_active_links}
 												{icon name=$icon}
 											{else}
-												<a href="?m=nodewarn&id={$nodeinfo.id}">
+												<a onclick="return lmsPostNodeAction(this.href);" href="?m=nodewarn&id={$nodeinfo.id}">
 													{icon name=$icon}
 												</a>
 											{/if}
@@ -692,7 +692,9 @@
 		disconnectButton.click(function() {
 			disconnectButton.prop('disabled', true).attr('disabled', '');
 			$.ajax({
-				url: "?m=nodesession&action=disconnect&id=" + disconnectButton.attr('data-nodesession-id'),
+				url: "?m=nodesession&action=disconnect&id=" + encodeURIComponent(disconnectButton.attr('data-nodesession-id')),
+				method: "POST",
+				data: { csrf_token: lmsSettings.csrfToken },
 				dataType: "json",
 				success: function(data, textStatus, qXHR) {
 					disconnectButton.prop('disabled', false).removeAttr('disabled');
@@ -784,7 +786,7 @@
 
 	function delete_node(nodeid, nodename) {
 		confirmDialog($t("Are you sure, you want to remove node '$a' from database?", nodename), $('#delete-node')).done(function() {
-			location.href = '?m=nodedel&id='+nodeid;
+			lmsPostNodeAction('?m=nodedel&id=' + encodeURIComponent(nodeid));
 		});
 		return false;
 	}

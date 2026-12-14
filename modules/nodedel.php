@@ -24,7 +24,9 @@
  *  $Id$
  */
 
-$nodeid = intval($_GET['id']);
+$SESSION->requirePostToken();
+
+$nodeid = intval($_GET['id'] ?? 0);
 
 if (empty($nodeid) || !$LMS->NodeExists($nodeid)) {
     $SESSION->redirect_to_history_entry();

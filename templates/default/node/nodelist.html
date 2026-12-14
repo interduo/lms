@@ -279,9 +279,9 @@
 				{button type="link" icon="disconnected" tip="Disconnect" href="?m=nodeset&id={$node.id}"}
 			{/if}
 			{if $node.warning}
-				{button type="link" icon="warnon" tip="Disable notice" href="?m=nodewarn&id={$node.id}"}
+				{button type="link" icon="warnon" tip="Disable notice" onclick="return lmsPostNodeAction(this.href);" href="?m=nodewarn&id={$node.id}"}
 			{else}
-				{button type="link" icon="warnoff" tip="Enable notice" href="?m=nodewarn&id={$node.id}"}
+				{button type="link" icon="warnoff" tip="Enable notice" onclick="return lmsPostNodeAction(this.href);" href="?m=nodewarn&id={$node.id}"}
 			{/if}
 			{button type="link" icon="delete" class="delete-node" href="?m=nodedel&id={$node.id}"}
 			{button type="link" icon="edit" href="?m=nodeedit&id={$node.id}"}
@@ -304,7 +304,7 @@
 	$('.delete-node').click(function() {
 		var name = $(this).closest('tr').attr('data-name');
 		confirmDialog($t("Are you sure, you want to remove node '$a' from database?", name), this).done(function() {
-			location.href = $(this).attr('href');
+			lmsPostNodeAction($(this).attr('href'));
 		});
 		return false;
 	});

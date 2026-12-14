@@ -131,14 +131,14 @@
 					{if $customerlist[customerlist].status == $smarty.const.CSTATUS_CONNECTED}
 						{if $customerlist[customerlist].nodewarn == 1}
 							{if $customerlist[customerlist].message}{$tip=htmlspecialchars($customerlist[customerlist].message)}{else}{$tip="Disable notices for all"}{/if}
-							{button type="link" icon="warnon" tip=$tip href="?m=nodewarn&ownerid={$customerlist[customerlist].id}"}
+							{button type="link" icon="warnon" tip=$tip onclick="return lmsPostNodeAction(this.href);" href="?m=nodewarn&ownerid={$customerlist[customerlist].id}"}
 						{else}
 							{if $customerlist[customerlist].nodewarn == 2}
 								{if $customerlist[customerlist].message}{$tip=htmlspecialchars($customerlist[customerlist].message)}{else}{$tip="Disable notices for all"}{/if}
-								{button type="link" icon="warnmix" tip=$tip href="?m=nodewarn&ownerid={$customerlist[customerlist].id}"}
+								{button type="link" icon="warnmix" tip=$tip onclick="return lmsPostNodeAction(this.href);" href="?m=nodewarn&ownerid={$customerlist[customerlist].id}"}
 							{else}
 								{if $customerlist[customerlist].message}{$tip=htmlspecialchars($customerlist[customerlist].message)}{else}{$tip="Enable notices for all"}{/if}
-								{button type="link" icon="warnoff" tip=$tip href="?m=nodewarn&ownerid={$customerlist[customerlist].id}&warning=1"}
+								{button type="link" icon="warnoff" tip=$tip onclick="return lmsPostNodeAction(this.href);" href="?m=nodewarn&ownerid={$customerlist[customerlist].id}&warning=1"}
 							{/if}
 						{/if}
 					{/if}
