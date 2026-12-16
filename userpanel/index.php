@@ -30,6 +30,9 @@
 
 ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
 
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+
 if (!isset($_SERVER['HTTP_HOST'])) {
     $_SERVER['HTTP_HOST'] = '';
 }

@@ -38,6 +38,9 @@ define('K_TCPDF_EXTERNAL_CONFIG', true);
 define('K_TCPDF_CALLS_IN_HTML', true);
 ini_set('error_reporting', E_ALL & ~E_NOTICE);
 
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+
 $CONFIG_FILE = DIRECTORY_SEPARATOR . 'etc' . DIRECTORY_SEPARATOR . 'lms' . DIRECTORY_SEPARATOR . 'lms.ini';
 
 // find alternative config files:
