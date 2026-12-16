@@ -8,9 +8,6 @@
             "lms/composer-plugin": true
         },
         "audit": {
-            "ignore": [
-                "PKSA-wws7-mr54-jsny"
-            ],
             "block-insecure": false
         }
     },
@@ -206,7 +203,7 @@
         "rzani/zbar-qrdecoder": "^2",
         "dragonbe/vies": "^2",
         "ezyang/htmlpurifier": "^4",
-        "phpoffice/phpspreadsheet": "*",
+        "phpoffice/phpspreadsheet": "^5.8.1",
         "gasparesganga/php-shapefile": "^3",
         "proj4php/proj4php": "^2.0.14",
         "ramsey/uuid": "^4",
