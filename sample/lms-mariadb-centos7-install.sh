@@ -15,14 +15,17 @@ backup_dir=/mnt/backup/lms
 
 shell_user=lms
 shell_group=lms
-shell_password=$(< /dev/urandom tr -dc _A-Z-a-z-0-9 | head -c8)
 
 lms_db_host=localhost
 lms_db_user=lms
-lms_db_password=$(< /dev/urandom tr -dc _A-Z-a-z-0-9 | head -c16)
 lms_db=lms
 
 #####install#####
+if [[ -e /etc/lms/lms.ini || -L /etc/lms/lms.ini ]]; then
+    echo "LMS configuration already exists: /etc/lms/lms.ini" >&2
+    exit 1
+fi
+
 yum install httpd -y
 
 sed  's/^\([^#]\)/#\1/g' -i /etc/httpd/conf.d/welcome.conf
@@ -60,6 +63,11 @@ systemctl start mariadb
 systemctl enable mariadb 
 
 yum install php -y
+if ! php -r 'exit(PHP_VERSION_ID >= 80100 ? 0 : 1);'; then
+    echo "LMS requires PHP 8.1 or later." >&2
+    exit 1
+fi
+lms_db_password=$(php -r 'echo bin2hex(random_bytes(24));') || exit 1
 yum install php-mysql -y
 yum install php-gd -y
 yum install php-mbstring -y
@@ -82,8 +90,8 @@ yum groupinstall "Development Tools" -y
 
 echo "date.timezone =Europe/Warsaw" >> /etc/php.ini
 
-mkdir /etc/lms
-touch /etc/lms/lms.ini
+install -d -o root -g apache -m 0750 /etc/lms || exit 1
+install -o root -g apache -m 0640 /dev/null /etc/lms/lms.ini || exit 1
 
 echo "[database]" >> /etc/lms/lms.ini
 echo "type = mysql" >> /etc/lms/lms.ini
@@ -99,24 +107,31 @@ echo "userpanel_dir  = $LMS_DIR/userpanel" >> /etc/lms/lms.ini
 
 mkdir -p $backup_dir
 chown -R 48:48 $backup_dir
-chmod -R 755 $backup_dir
+chmod -R u=rwX,go= "$backup_dir"
 
-useradd $shell_user
-echo "$shell_user:$shell_password" |chpasswd
-mkdir $LMS_DIR
-chown $shell_user.$shell_group $LMS_DIR
+useradd "$shell_user" || exit 1
+mkdir "$LMS_DIR" || exit 1
+chown "$shell_user:$shell_group" "$LMS_DIR" || exit 1
 
-su $shell_user -c "cd /var/www/html; git clone https://github.com/lmsgit/lms.git"
-su $shell_user -c "cd $LMS_DIR; curl -sS https://getcomposer.org/installer | php"
-su $shell_user -c "cd $LMS_DIR; $LMS_DIR/composer.phar install"
+su "$shell_user" -c "git clone https://github.com/lmsgit/lms.git '$LMS_DIR'" || exit 1
+su "$shell_user" -c "cd '$LMS_DIR' && bash -e" <<'COMPOSER' || exit 1
+setup=$(mktemp)
+trap 'rm -f "$setup"' EXIT
+checksum=$(wget -qO- https://composer.github.io/installer.sig)
+[[ "$checksum" =~ ^[0-9a-f]{96}$ ]] || exit 1
+wget -qO "$setup" https://getcomposer.org/installer
+echo "$checksum  $setup" | sha384sum --check
+php "$setup"
+php composer.phar install --no-dev
+COMPOSER
 
 mkdir $LMS_DIR/img/xajax_js/deferred
 chown -R 48:48 $LMS_DIR/templates_c
 chmod -R 755 $LMS_DIR/templates_c
 chown -R 48:48 $LMS_DIR/backups
-chmod -R 755 $LMS_DIR/backups
+chmod -R u=rwX,go= "$LMS_DIR/backups"
 chown -R 48:48 $LMS_DIR/documents
-chmod -R 755 $LMS_DIR/documents
+chmod -R u=rwX,go= "$LMS_DIR/documents"
 chown -R 48:48 $LMS_DIR/img/xajax_js/deferred
 chmod -R 755 $LMS_DIR/img/xajax_js/deferred
 chown 48:48 $LMS_DIR/userpanel/templates_c
@@ -126,7 +141,11 @@ touch /etc/httpd/conf.d/lms.conf
 
 echo "<VirtualHost *:80>" >> /etc/httpd/conf.d/lms.conf
 echo "    ServerAdmin $WEBMASTER_EMAIL" >> /etc/httpd/conf.d/lms.conf
-echo "    DocumentRoot /var/www/html/lms" >> /etc/httpd/conf.d/lms.conf
+echo "    DocumentRoot $LMS_DIR" >> /etc/httpd/conf.d/lms.conf
+echo "    <Directory $LMS_DIR>" >> /etc/httpd/conf.d/lms.conf
+echo "        AllowOverride AuthConfig FileInfo Options=Indexes" >> /etc/httpd/conf.d/lms.conf
+echo "        Options -Indexes" >> /etc/httpd/conf.d/lms.conf
+echo "    </Directory>" >> /etc/httpd/conf.d/lms.conf
 echo "    ServerName $FQDN" >> /etc/httpd/conf.d/lms.conf
 echo "    ErrorLog logs/$FQDN-error_log" >> /etc/httpd/conf.d/lms.conf
 echo "    CustomLog logs/$FQDN-access_log common" >> /etc/httpd/conf.d/lms.conf
@@ -134,7 +153,9 @@ echo "</VirtualHost>" >> /etc/httpd/conf.d/lms.conf
 
 mysql -u root -e "CREATE DATABASE $lms_db CHARACTER SET utf8 COLLATE utf8_polish_ci;"
 mysql -u root -e "GRANT USAGE ON $lms_db.* TO $lms_db_user@localhost;"
-mysql -u root -e "GRANT ALL ON $lms_db.* TO $lms_db_user@$lms_db_host IDENTIFIED BY '$lms_db_password';"
+mysql -u root <<EOF || exit 1
+GRANT ALL ON $lms_db.* TO $lms_db_user@$lms_db_host IDENTIFIED BY '$lms_db_password';
+EOF
 mysql -u root -e "flush privileges;"
 mysql -u root -e "use $lms_db; source $LMS_DIR/doc/lms.mysql;"
 
@@ -173,4 +194,3 @@ fi
 echo
 echo "LMS DIR $LMS_DIR"
 echo "LMS shell user account: $shell_user"
-echo "LMS shell user password: $shell_password" 
