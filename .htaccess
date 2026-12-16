@@ -1,17 +1,12 @@
-<Files lms.ini>
+<FilesMatch "(?i)^(lms\.ini|composer\.(json|lock|phar))([.~_-].*)?$">
     Require all denied
-</Files>
+</FilesMatch>
 
-<Files composer.lock>
-    Require all denied
-</Files>
-
-<FilesMatch "^\.(git|js|travis).*">
+<FilesMatch "^\.">
     Require all denied
 </FilesMatch>
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteCond %{REQUEST_URI} ^/.git/(.*)$
-    RewriteRule ^(.*)$ - [L,R=404]
+    RewriteRule "(^|/)\.(?!well-known(/|$))" - [R=404,L]
 </IfModule>
