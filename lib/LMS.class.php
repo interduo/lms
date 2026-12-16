@@ -1002,6 +1002,12 @@ class LMS
         return $manager->getServiceProviders();
     }
 
+    public function checkUserCustomerPermission(int|string $customerId): bool
+    {
+        $manager = $this->getCustomerManager();
+        return $manager->checkUserCustomerPermission($customerId);
+    }
+
     /*
      * Customer groups
      */
@@ -3931,6 +3937,12 @@ class LMS
     {
         $manager = $this->getDocumentManager();
         return $manager->checkDocumentPermission($docType, $permission);
+    }
+
+    public function checkUserDocumentPermission(int|string $docId): bool
+    {
+        $manager = $this->getDocumentManager();
+        return $manager->checkUserDocumentPermission($docId);
     }
 
     public function isKsefDocument($docid)
