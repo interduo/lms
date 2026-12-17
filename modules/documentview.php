@@ -302,15 +302,15 @@ if (!empty($docids)) {
             if (count($list) > 1) {
                 $zip->close();
 
-                header('Content-Disposition: attachment; filename="' . $zip_filename . '"');
-                header('Pragma: public');
+                header(Utils::contentDisposition($zip_filename));
+                header('Cache-Control: private, no-store');
                 header('Content-Type: application/x-zip');
 
                 readfile($zip_temp_filename);
                 unlink($zip_temp_filename);
             } else {
-                header('Content-Disposition: attachment; filename="' . $output_filename . '"');
-                header('Pragma: public');
+                header(Utils::contentDisposition($output_filename));
+                header('Cache-Control: private, no-store');
                 header('Content-Type: ' . $contenttype);
 
                 die($content);
@@ -387,14 +387,9 @@ if (!empty($docids)) {
                     );
                 }
 
-                if ($pdf || $others) {
-                    header('Content-Disposition: ' . ($pdf ? 'inline' : 'attachment') . '; filename="' . str_replace(["\r", "\n", '"'], '', $filename . '.' . $extension) . '"');
-                } else {
-                    header('Content-Disposition: inline; filename="' . str_replace(["\r", "\n", '"'], '', $filename . '.' . $extension) . '"');
-                }
-                header('Pragma: public');
-
                 $output_filename = $filename . (empty($extension) ? '' : '.' . $extension);
+                header(Utils::contentDisposition($output_filename, $pdf || !$others));
+                header('Cache-Control: private, no-store');
             }
 
             header('Content-Type: ' . ($pdf ? 'application/pdf' : $list[0]['contenttype']));

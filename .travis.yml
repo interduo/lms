@@ -110,6 +110,7 @@ before_script:
   #- ./vendor/bin/phpunit
 
 script:
+  - php tests/security/attachment-headers.php
   - php tests/security/userpanel-pin.php
   - php tests/security/document-template-paths.php "$(mktemp -d)"
   - php tests/security/quicksearch-descriptions.php netdevice

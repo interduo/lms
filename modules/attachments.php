@@ -27,12 +27,19 @@
 check_file_uploads();
 
 if (isset($_GET['id'])) {
-    $containerId = intval($_GET['id']);
+    $containerId = Utils::positiveInt($_GET['id']);
+}
+
+$attachmentresourceid = $_GET['resourceid'] ?? $attachmentresourceid ?? null;
+if (isset($attachmentresourceid) && (!is_scalar($attachmentresourceid) || !ctype_digit((string) $attachmentresourceid))) {
+    http_response_code(400);
+    die;
 }
 
 if (isset($_GET['type'])) {
     $containerType = $_GET['type'];
-    if (!preg_match('/^[a-z0-9_]+$/', $containerType)) {
+    if (!is_string($containerType) || !preg_match('/^[a-z0-9_]+$/D', $containerType)) {
+        http_response_code(400);
         die;
     }
 }
@@ -47,9 +54,17 @@ if ((string) $containerType !== ''
 }
 
 if (isset($_GET['attachmentaction'])) {
+    if (!$containerId || !is_string($_GET['attachmentaction'])) {
+        http_response_code(400);
+        die;
+    }
     switch ($_GET['attachmentaction']) {
         case 'updatecontainer':
             if (!$LMS->checkFileContainerPermission($containerType, $containerId)) {
+                access_denied();
+            }
+            if (!is_string($_POST['description'] ?? null)) {
+                http_response_code(400);
                 die;
             }
 
@@ -73,72 +88,53 @@ if (isset($_GET['attachmentaction'])) {
             $LMS->DeleteFileContainer($containerId);
             break;
         case 'viewfile':
-            $fileId = intval($_GET['fileid']);
-            if (!$LMS->checkFileContainerPermission($containerType, $containerId, $fileId)) {
+            $fileId = Utils::positiveInt($_GET['fileid'] ?? null);
+            if (!$fileId) {
+                http_response_code(400);
                 die;
+            }
+            if (!$LMS->checkFileContainerPermission($containerType, $containerId, $fileId)) {
+                access_denied();
             }
 
             $file = $LMS->GetFile($fileId);
             if (empty($file)) {
+                http_response_code(404);
                 die;
             }
 
-            if (!preg_match('/^text/i', $file['contenttype'])) {
-                $pdf = preg_match('/pdf/i', $file['contenttype']);
-                if (!isset($_GET['save'])) {
-                    if ($pdf) {
-                        header('Content-Type: ' . $file['contenttype']);
-                        header('Content-Disposition: inline; filename="'.$file['filename'] . '"');
-                        header('Content-Transfer-Encoding: binary');
-                        header('Content-Length: ' . filesize($file['filepath']));
-                    } else {
-                        if (isset($_GET['thumbnail']) && ($width = intval($_GET['thumbnail'])) > 0
-                            && class_exists('Imagick') && strpos($file['contenttype'], 'image/') === 0) {
-                            $imagick = new \Imagick($file['filepath']);
-                            $imagick->scaleImage($width, 0);
-                            header('Content-Type: ' . $file['contenttype']);
-                            echo $imagick->getImageBlob();
-                            die;
-                        } else {
-                            $office2pdf_command = ConfigHelper::getConfig('documents.office2pdf_command', '', true);
-
-                            if (!empty($office2pdf_command) && !empty($_GET['preview-type']) && $_GET['preview-type'] == 'office') {
-                                $filename = $file['filename'];
-                                $i = strpos($filename, '.');
-                                if ($i !== false) {
-                                    $extension = mb_substr($filename, $i + 1);
-                                    if (preg_match('/^(odt|ods|doc|docx|xls|xlsx|rtf)$/i', $extension)) {
-                                        $extension = 'pdf';
-                                    }
-                                    $filename = mb_substr($filename, 0, $i) . '.' . $extension;
-                                }
-
-                                header('Content-Type: application/pdf');
-                                header('Cache-Control: private');
-                                header('Content-Disposition: inline; filename=' . $filename);
-
-                                echo Utils::office2pdf(array(
-                                    'content' => file_get_contents($file['filepath']),
-                                    'subject' => trans('Document'),
-                                    'doctype' => Utils::docTypeByMimeType($file['contenttype']),
-                                    'dest' => 'S',
-                                ));
-                                die;
-                            } else {
-                                header('Content-Type: ' . $file['contenttype']);
-                                header('Content-Disposition: attachment; filename="' . $file['filename'] . '"');
-                            }
-                        }
+            $download = isset($_GET['save']);
+            if (!$download && ($_GET['preview-type'] ?? '') === 'office'
+                && ConfigHelper::getConfig('documents.office2pdf_command', '', true)
+                && is_file($file['filepath']) && is_readable($file['filepath'])
+                && function_exists('mime_content_type')) {
+                $doctype = Utils::docTypeByMimeType($file['contenttype']);
+                if ($doctype && $doctype !== 'htm'
+                    && Utils::docTypeByMimeType(mime_content_type($file['filepath'])) === $doctype) {
+                    $pdf = Utils::office2pdf(array(
+                        'content' => file_get_contents($file['filepath']),
+                        'subject' => trans('Document'),
+                        'doctype' => $doctype,
+                        'dest' => 'S',
+                    ));
+                    if (is_string($pdf) && str_starts_with($pdf, '%PDF-')) {
+                        header('Content-Type: application/pdf');
+                        header('Cache-Control: private, no-store');
+                        header(Utils::contentDisposition(pathinfo($file['filename'], PATHINFO_FILENAME) . '.pdf', true));
+                        die($pdf);
                     }
-                } else {
-                    header('Content-Type: ' . $file['contenttype']);
-                    header('Content-Disposition: attachment; filename="' . $file['filename'] . '"');
                 }
-                header('Pragma: public');
             }
-            echo @file_get_contents($file['filepath']);
+
+            Utils::sendAttachment(
+                $file['filepath'],
+                $file['filename'],
+                $file['contenttype'],
+                $download,
+                thumbnailWidth: Utils::positiveInt($_GET['thumbnail'] ?? null) ?? 0,
+                allowMedia: true
+            );
             die;
-            break;
 
         case 'downloadzippedcontainer':
             if (!$LMS->checkFileContainerPermission($containerType, $containerId)) {
@@ -149,17 +145,15 @@ if (isset($_GET['attachmentaction'])) {
             die;
             break;
     }
-    if (!empty($_GET['restore'])) {
-        $SESSION->redirect('?' . $SESSION->remove_history_entry() . '&restore=1&resourceid=' . $_GET['resourceid']);
+    if (!empty($_GET['restore']) && isset($attachmentresourceid)) {
+        $SESSION->redirect('?' . $SESSION->remove_history_entry() . '&restore=1&resourceid=' . $attachmentresourceid);
     } else {
         $SESSION->redirect_to_history_entry();
     }
 }
 
-if (isset($_GET['resourceid'])) {
-    $attachmentresourceid = $_GET['resourceid'];
-}
-if (!preg_match('/^[0-9]+$/', $attachmentresourceid)) {
+if (!isset($attachmentresourceid)) {
+    http_response_code(400);
     die;
 }
 

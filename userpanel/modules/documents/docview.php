@@ -142,7 +142,7 @@ if (!empty($_GET['id'])) {
             );
 
             header('Content-type: application/pdf');
-            header('Content-Disposition: inline; filename="' . $title . '.pdf"');
+            header(Utils::contentDisposition($title . '.pdf', true));
             header('Content-Transfer-Encoding: binary');
             header('Content-Length: ' . filesize($filename_pdf));
             header('Accept-Ranges: bytes');
@@ -173,7 +173,7 @@ if (!empty($_GET['id'])) {
             if ($offices) {
                 if (!empty($office2pdf_command)) {
                     header('Content-type: application/pdf');
-                    header('Content-Disposition: inline; filename="' . $title . '.pdf"');
+                    header(Utils::contentDisposition($title . '.pdf', true));
                     header('Content-Transfer-Encoding: binary');
 
                     $content = Utils::office2pdf(array(

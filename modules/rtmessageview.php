@@ -27,7 +27,13 @@
 $rt_dir = ConfigHelper::getConfig('rt.mail_dir', STORAGE_DIR . DIRECTORY_SEPARATOR . 'rt');
 
 if (isset($_GET['file']) || isset($_GET['cid'])) {
-    if (!$LMS->CheckTicketAccess($_GET['tid'], RT_RIGHT_READ)) {
+    $ticketId = Utils::positiveInt($_GET['tid'] ?? null);
+    $messageId = Utils::positiveInt($_GET['mid'] ?? null);
+    if (!$ticketId || !$messageId || !is_string($_GET['file'] ?? $_GET['cid'])) {
+        http_response_code(400);
+        die;
+    }
+    if (!$LMS->CheckTicketAccess($ticketId, RT_RIGHT_READ)) {
         access_denied();
     }
 
@@ -36,53 +42,45 @@ if (isset($_GET['file']) || isset($_GET['cid'])) {
         : ' AND m.deleted = 0 AND t.deleted = 0';
 
     if (isset($_GET['file'])) {
-        $filename = urldecode($_GET['file']);
         $attach = $DB->GetRow(
             'SELECT a.* FROM rtattachments a
             JOIN rtmessages m ON m.id = a.messageid
             JOIN rttickets t ON t.id = m.ticketid
             WHERE a.messageid = ? AND a.filename = ? AND m.ticketid = ?'
             . $deletedSql,
-            array(intval($_GET['mid']), $filename, intval($_GET['tid']))
+            array($messageId, $_GET['file'], $ticketId)
         );
     } else {
-        $filename = $cid = urldecode($_GET['cid']);
         $attach = $DB->GetRow(
             'SELECT a.* FROM rtattachments a
             JOIN rtmessages m ON m.id = a.messageid
             JOIN rttickets t ON t.id = m.ticketid
             WHERE a.messageid = ? AND a.cid = ? AND m.ticketid = ?'
             . $deletedSql,
-            array(intval($_GET['mid']), $cid, intval($_GET['tid']))
+            array($messageId, $_GET['cid'], $ticketId)
         );
     }
 
-    if ($attach) {
-        $file = $rt_dir . DIRECTORY_SEPARATOR . sprintf(
-            '%06d' . DIRECTORY_SEPARATOR . '%06d' . DIRECTORY_SEPARATOR . '%s',
-            $_GET['tid'],
-            $_GET['mid'],
-            $attach['filename']
-        );
-        if (file_exists($file)) {
-            if (isset($_GET['thumbnail']) && ($width = intval($_GET['thumbnail'])) > 0
-                && class_exists('Imagick') && strpos($attach['contenttype'], 'image/') === 0) {
-                $imagick = new \Imagick($file);
-                $imagick->scaleImage($width, 0);
-                header('Content-Type: ' . $attach['contenttype']);
-                header('Cache-Control: private');
-                header('Content-Disposition: ' . ($attach['contenttype'] == 'application/pdf' ? 'inline' : 'attachment') . '; filename="' . $filename . '"');
-                echo $imagick->getImageBlob();
-            } else {
-                header('Content-Type: ' . $attach['contenttype']);
-                header('Cache-Control: private');
-                header('Content-Disposition: ' . ($attach['contenttype'] == 'application/pdf' ? 'inline' : 'attachment') . '; filename="' . $filename . '"');
-                echo @file_get_contents($file);
-            }
-        }
-        $SESSION->close();
+    if (!$attach) {
+        http_response_code(404);
         die;
     }
+    $file = $rt_dir . DIRECTORY_SEPARATOR . sprintf(
+        '%06d' . DIRECTORY_SEPARATOR . '%06d' . DIRECTORY_SEPARATOR . '%s',
+        $ticketId,
+        $messageId,
+        $attach['filename']
+    );
+    Utils::sendAttachment(
+        $file,
+        $attach['filename'],
+        $attach['contenttype'],
+        download: isset($_GET['save']),
+        thumbnailWidth: Utils::positiveInt($_GET['thumbnail'] ?? null) ?? 0,
+        allowMedia: true
+    );
+    $SESSION->close();
+    die;
 }
 
 if (!isset($_GET['id'])) {

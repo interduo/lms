@@ -239,8 +239,7 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
             return null;
         }
 
-        $zipname = mb_substr($container['description'], 0, 20);
-        $zipname = preg_replace('/[^a-zA-Z0-9\._]/', '_', $zipname) . '.zip';
+        $zipname = (mb_substr($container['description'], 0, 20) ?: 'files') . '.zip';
 
         if (!extension_loaded('zip')) {
             die('<B>Zip extension not loaded! In order to use this extension you must compile PHP with zip support by using the --enable-zip configure option. </B>');
@@ -258,8 +257,8 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
 
         // send zip archive package to web browser
         header('Content-type: application/zip');
-        header('Content-Disposition: attachment; filename="' . $zipname . '"');
-        header('Pragma: public');
+        header(Utils::contentDisposition($zipname));
+        header('Cache-Control: private, no-store');
         readfile($filename);
 
         // remove already unneeded zip archive package file

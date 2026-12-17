@@ -48,6 +48,15 @@ class Utils
     public const PESEL_STATUS_RESERVED = 'ZASTRZEZONY';
     public const PESEL_STATUS_NOT_RESERVED = 'NIEZASTRZEZONY';
 
+    public static function positiveInt($value): ?int
+    {
+        if (!is_int($value) && (!is_string($value) || !ctype_digit($value))) {
+            return null;
+        }
+        $number = filter_var($value, FILTER_VALIDATE_INT);
+        return $number > 0 ? $number : null;
+    }
+
     public static function filterIntegers(?array $params)
     {
         if ($params === null) {
@@ -1454,6 +1463,68 @@ class Utils
         }
     }
 
+    public static function contentDisposition(string $filename, bool $inline = false): string
+    {
+        // RFC 6266: keep an ASCII fallback next to the UTF-8 filename.
+        $filename = preg_replace('/[\x00-\x1f\x7f\/\\\\]/', '_', $filename);
+        $filename = trim($filename, ' .');
+        if ($filename === '') {
+            $filename = 'download';
+        }
+        $fallback = preg_replace('/[^a-zA-Z0-9._-]/', '_', $filename);
+
+        return 'Content-Disposition: ' . ($inline ? 'inline' : 'attachment')
+            . '; filename="' . $fallback . '"'
+            . "; filename*=UTF-8''" . rawurlencode($filename);
+    }
+
+    public static function attachmentPreviewType(string $path, ?string $contentType, bool $allowMedia = false): ?string
+    {
+        $type = strtolower(trim(explode(';', (string) $contentType, 2)[0]));
+        $previewTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'text/plain'];
+        if ($allowMedia) {
+            $previewTypes = array_merge($previewTypes, [
+                'audio/mpeg', 'audio/ogg', 'audio/x-wav', 'video/mp4', 'video/ogg', 'video/webm',
+            ]);
+            $aliases = ['audio/mp3' => 'audio/mpeg', 'audio/oga' => 'audio/ogg', 'audio/wav' => 'audio/x-wav'];
+            $type = $aliases[$type] ?? $type;
+        }
+        if (!in_array($type, $previewTypes, true) || !function_exists('mime_content_type')) {
+            return null;
+        }
+
+        return mime_content_type($path) === $type ? $type : null;
+    }
+
+    public static function sendAttachment(
+        string $path,
+        string $filename,
+        ?string $contentType,
+        bool $download = false,
+        int $thumbnailWidth = 0,
+        bool $allowMedia = false
+    ): void {
+        if (!is_file($path) || !is_readable($path)) {
+            http_response_code(404);
+            return;
+        }
+        $type = $download ? null : self::attachmentPreviewType($path, $contentType, $allowMedia);
+        header('Content-Type: ' . ($type ?? 'application/octet-stream'));
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: sandbox; default-src 'none'");
+        header('Cache-Control: private, no-store');
+        header(self::contentDisposition($filename, $type !== null));
+
+        if ($thumbnailWidth > 0 && str_starts_with((string) $type, 'image/') && class_exists('Imagick')) {
+            $image = new Imagick($path);
+            $image->scaleImage(min($thumbnailWidth, $image->getImageWidth()), 0);
+            echo $image->getImageBlob();
+            return;
+        }
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
+    }
+
     public static function docTypeByFileName($fileName)
     {
         if (preg_match('/^.+\.(?<type>[[:alnum:]+]+)$/i', $fileName, $m)) {
@@ -1467,13 +1538,13 @@ class Utils
     {
         if (preg_match('#html$#i', $mimeType)) {
             return 'htm';
-        } elseif (preg_match('#^application/rtf$#i', $mimeType)) {
+        } elseif (preg_match('#^(application|text)/rtf$#i', $mimeType)) {
             return 'rtf';
         } elseif (preg_match('#^application/msword$#i', $mimeType)) {
             return 'doc';
         } elseif (preg_match('#^application/vnd.openxmlformats-officedocument.wordprocessingml.document$#i', $mimeType)) {
             return 'docx';
-        } elseif (preg_match('#^application/ms-excel$#i', $mimeType)) {
+        } elseif (preg_match('#^application/(vnd\.)?ms-excel$#i', $mimeType)) {
             return 'xls';
         } elseif (preg_match('#^application/vnd.openxmlformats-officedocument.spreadsheetml.sheet$#i', $mimeType)) {
             return 'xlsx';
