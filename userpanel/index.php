@@ -32,6 +32,7 @@ ini_set('error_reporting', E_ALL & ~E_NOTICE & ~E_DEPRECATED);
 
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
+header('Cache-Control: private, no-store');
 
 if (!isset($_SERVER['HTTP_HOST'])) {
     $_SERVER['HTTP_HOST'] = '';
@@ -317,7 +318,11 @@ if ($SESSION->islogged) {
 
             $SMARTY->assign('callback_result', $USERPANEL->executeCallbacks($SMARTY));
 
-            $to_execute();
+            try {
+                $to_execute();
+            } catch (Throwable $e) {
+                handle_module_error($e);
+            }
         } else {
                 $layout['error'] = trans('Function <b>$a</b> in module <b>$b</b> not found!', $function, $module);
                 $SMARTY->display('error.html');

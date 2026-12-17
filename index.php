@@ -40,6 +40,7 @@ ini_set('error_reporting', E_ALL & ~E_NOTICE);
 
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
+header('Cache-Control: private, no-store');
 
 $CONFIG_FILE = DIRECTORY_SEPARATOR . 'etc' . DIRECTORY_SEPARATOR . 'lms' . DIRECTORY_SEPARATOR . 'lms.ini';
 
@@ -558,15 +559,8 @@ if ($AUTH->islogged) {
                 session_write_close();
 
                 include($module_dir . DIRECTORY_SEPARATOR . $module . '.php');
-            } catch (Exception $e) {
-                if (!$api) {
-                    $SMARTY->display('header.html');
-                    echo '<div class="bold">' . $e->getFile() . '[' . $e->getLine() . ']: <span class="red">'
-                        . str_replace("\n", '<br>', $e->getMessage())
-                        . '</span></div>';
-                    $SMARTY->display('footer.html');
-                }
-                die;
+            } catch (Throwable $e) {
+                handle_module_error($e, $api);
             }
         } else {
             if ($SYSLOG) {
@@ -576,9 +570,7 @@ if ($AUTH->islogged) {
                     array(SYSLOG::RES_USER => Auth::GetCurrentUser())
                 );
             }
-            if (!$api) {
-                $SMARTY->display('noaccess.html');
-            }
+            access_denied();
         }
     } else {
         $layout['module'] = 'notfound';

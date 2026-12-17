@@ -502,6 +502,7 @@ $_LANG['7 days'] = '7 dni';
 $_LANG['About $a'] = 'Informacje o $a';
 $_LANG['About system'] = 'Informacje o systemie';
 $_LANG['Access denied!'] = 'Dostęp zabroniony!';
+$_LANG['An internal error occurred while processing the request.'] = 'Wystąpił błąd wewnętrzny podczas obsługi żądania.';
 $_LANG['Permission denied!'] = 'Błąd uprawnień!';
 $_LANG['Access rights:'] = 'Prawa dostępu:';
 $_LANG['Account'] = 'Rozlicz';

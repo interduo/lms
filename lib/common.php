@@ -892,10 +892,36 @@ function check_password_strength($password)
         && preg_match('/[0-9]/', $password) && mb_strlen($password) >= 8);
 }
 
+function handle_module_error(Throwable $error, bool $api = false)
+{
+    error_log(sprintf('LMS: %s in %s:%d', get_class($error), basename($error->getFile()), $error->getLine()));
+    if (headers_sent()) {
+        die;
+    }
+
+    http_response_code(500);
+    header_remove('Content-Disposition');
+    header_remove('Content-Length');
+    header('Cache-Control: private, no-store');
+    $message = trans('An internal error occurred while processing the request.');
+    if ($api) {
+        header('Content-Type: application/json');
+        die(json_encode(['error' => $message]));
+    }
+    header('Content-Type: text/plain; charset=UTF-8');
+    die($message);
+}
+
 function access_denied($message = null)
 {
-    global $SMARTY, $SESSION;
+    global $SMARTY, $SESSION, $api;
 
+    http_response_code(403);
+    if (!empty($api)) {
+        header('Content-Type: application/json');
+        $SESSION->close();
+        die(json_encode(['error' => trans('Access denied!')]));
+    }
     if (isset($message)) {
         $SMARTY->assign('message', trans($message));
     }
