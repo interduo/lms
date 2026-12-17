@@ -26,6 +26,8 @@
 
 header('Content-type: application/json');
 
+$SESSION->requirePostToken();
+
 if (!isset($_GET['action']) || !isset($_GET['id'])) {
     die('[]');
 }

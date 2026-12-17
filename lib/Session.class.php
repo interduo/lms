@@ -111,6 +111,34 @@ class Session
         return bin2hex(random_bytes(32));
     }
 
+    public function getPostToken()
+    {
+        return is_string($this->SID) && $this->SID !== ''
+            ? hash_hmac('sha256', 'phpui-csrf', $this->SID)
+            : null;
+    }
+
+    public function validatePostToken()
+    {
+        $token = $this->getPostToken();
+        return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+            && is_string($token) && is_string($_POST['csrf_token'] ?? null)
+            && hash_equals($token, $_POST['csrf_token']);
+    }
+
+    public function requirePostToken()
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            header('Allow: POST');
+            http_response_code(405);
+            die;
+        }
+        if (!$this->validatePostToken()) {
+            http_response_code(403);
+            die;
+        }
+    }
+
     public function restore_user_settings($force_settings_restore = false)
     {
         if (isset($this->_content['session_login'])) {

@@ -24,6 +24,12 @@
  *  $Id$
  */
 
+// The page and the read-only message template lookup remain accessible.
+if (isset($_GET['id']) || isset($_GET['ownerid'])
+    || isset($_POST['marks']) || isset($_POST['setwarnings'])) {
+    $SESSION->requirePostToken();
+}
+
 function getMessageTemplate($tmplid)
 {
     global $DB;

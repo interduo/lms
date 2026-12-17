@@ -34,6 +34,7 @@
 	var lmsSettings = {
 		language: '{$language}',
 		uiLanguage: '{$lms_language}',
+		csrfToken: '{$csrf_token|default:''|escape:'javascript'}',
 		fontAwesomeName: 'Font Awesome 6 Free',
 		settingsTimeout: {intval(ConfigHelper::getConfig('phpui.settings_timeout', 28800))},
 		wysiwygEditor: {if ConfigHelper::getConfig('phpui.default_editor') == 'wysiwyg'}true{else}false{/if},
@@ -134,6 +135,7 @@
 
 </script>
 <script src="js/jquery.js"></script>
+<script src="js/lms-ui-node-actions.js"></script>
 <script src="js/lms-ui-customer-select.js"></script>
 <script src="js/lms-ui-deferred-submit.js"></script>
 <script src="js/lms-ui-persistent-filter.js"></script>
