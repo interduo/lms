@@ -4177,18 +4177,22 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
     public function checkUserDocumentPermission(int|string $docId): bool
     {
         $userId = Auth::GetCurrentUser();
+        if (empty($userId) || !ctype_digit((string) $docId) || $docId < 1) {
+            return false;
+        }
 
-        return ($this->db->GetOne(
-            'SELECT
-                d.id
-            FROM documents d'
-                . (empty($userId) ? '' : ' JOIN userdivisions ud ON ud.divisionid = d.divisionid AND ud.userid = ' . $userId . ' LEFT JOIN excludedgroups e ON e.userid = ' . $userId . ' LEFT JOIN vcustomerassignments ca ON ca.customergroupid = e.customergroupid AND ca.customerid = d.customerid')
-                . ' WHERE d.id = ?'
-                    . (empty($userId) ? '' : ' AND e.id IS NULL'),
-            [
-                $docId,
-            ]
-        ) > 0);
+        return (bool) $this->db->GetOne(
+            'SELECT 1
+            FROM documents d
+            JOIN userdivisions ud ON ud.divisionid = d.divisionid
+            WHERE d.id = ? AND ud.userid = ?
+                AND NOT EXISTS (
+                    SELECT 1 FROM excludedgroups e
+                    JOIN vcustomerassignments ca ON ca.customergroupid = e.customergroupid
+                    WHERE e.userid = ud.userid AND ca.customerid = d.customerid
+                )',
+            [$docId, $userId]
+        );
     }
 
     public function isKsefDocument($docid)

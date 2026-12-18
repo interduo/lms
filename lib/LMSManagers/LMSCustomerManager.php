@@ -4623,17 +4623,21 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
     public function checkUserCustomerPermission(int|string $customerId): bool
     {
         $userId = Auth::GetCurrentUser();
+        if (empty($userId) || !ctype_digit((string) $customerId) || $customerId < 1) {
+            return false;
+        }
 
-        return ($this->db->GetOne(
-            'SELECT
-                COUNT(*)
-            FROM customers c'
-            . (empty($userId) ? '' : ' JOIN userdivisions ud ON ud.divisionid = c.divisionid AND ud.userid = ' . $userId . ' LEFT JOIN excludedgroups e ON e.userid = ' . $userId . ' LEFT JOIN vcustomerassignments ca ON ca.customergroupid = e.customergroupid AND ca.customerid = c.id')
-            . ' WHERE c.id = ?'
-            . (empty($userId) ? '' : ' AND e.id IS NULL'),
-            [
-                $customerId,
-            ]
-        ) > 0);
+        return (bool) $this->db->GetOne(
+            'SELECT 1
+            FROM customers c
+            JOIN userdivisions ud ON ud.divisionid = c.divisionid
+            WHERE c.id = ? AND ud.userid = ?
+                AND NOT EXISTS (
+                    SELECT 1 FROM excludedgroups e
+                    JOIN vcustomerassignments ca ON ca.customergroupid = e.customergroupid
+                    WHERE e.userid = ud.userid AND ca.customerid = c.id
+                )',
+            [$customerId, $userId]
+        );
     }
 }
