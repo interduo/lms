@@ -91,7 +91,7 @@ class LMSUserManager extends LMSManager implements LMSUserManagerInterface
         $this->db->Execute('UPDATE users SET twofactorauth = ?, twofactorauthsecretkey = ?
             WHERE id = ?', array_values($args));
         if ($this->syslog) {
-            $this->syslog->AddMessage(SYSLOG::RES_USER, SYSLOG::OPER_USERAUTCHANGE, $args);
+            $this->syslog->AddMessage(SYSLOG::RES_USER, SYSLOG::OPER_USERAUTHCHANGE, $args);
         }
     }
 
@@ -487,7 +487,7 @@ class LMSUserManager extends LMSManager implements LMSUserManagerInterface
             if ($userinfo['accessto']) {
                 $userinfo['accessto'] = date('Y/m/d', $userinfo['accessto']);
             } else {
-                $userinfo['accessot'] = '';
+                $userinfo['accessto'] = '';
             }
 
             if ($userinfo['lastlogindate']) {
