@@ -32,7 +32,7 @@ jobs:
           extensions: imagick,mbstring,xml,sockets,json,fileinfo,bcmath,soap,openssl,zip,iconv,gd,gmp,curl,intl,ctype,posix,calendar,simplexml
 
       - name: Install LMS dependencies
-        run: composer install --no-interaction --prefer-dist
+        run: composer install --no-interaction --prefer-dist --no-plugins
 
       - name: Install Psalm
         run: |
@@ -52,7 +52,7 @@ jobs:
             --report=results.sarif
 
       - name: Upload Security Analysis results to GitHub
-        if: always()
+        if: always() && hashFiles('results.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: results.sarif
