@@ -96,19 +96,13 @@ class Auth
         //$this->_revision = preg_replace('/^.Revision: ([0-9.]+).*/', '\1', $this->_revision);
         $this->_revision = '';
 
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-        if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $trustedProxies = ConfigHelper::getConfig('phpui.trusted_proxies');
-            if (!empty($trustedProxies) && Utils::isAllowedIP($ip, $trustedProxies)) {
-                foreach (array_reverse(array_map('trim', explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']))) as $hop) {
-                    if (filter_var($hop, FILTER_VALIDATE_IP) && !Utils::isAllowedIP($hop, $trustedProxies)) {
-                        $ip = $hop;
-                        break;
-                    }
-                }
-            }
+        $this->ip = Utils::getClientIp();
+        if ($this->ip === '' && isset($_SERVER['REQUEST_METHOD'])) {
+            $this->error = trans('Access denied!');
+            writesyslog('Access denied: client IP unavailable', LOG_WARNING);
+            $this->SESSION->finish();
+            return;
         }
-        $this->ip = str_replace('::ffff:', '', $ip);
 
         if (isset($_GET['override'])) {
             $loginform = $_GET['loginform'];
@@ -221,7 +215,7 @@ class Auth
                 if ($this->id) {
                     if ($this->authcoderequired) {
                         if (isset($this->authcode)) {
-                            writesyslog('Bad authentication code (' . ($this->authcode ?? '-') . ') for ' . $this->login, LOG_WARNING);
+                            writesyslog('Bad authentication code for ' . $this->login, LOG_WARNING);
                         }
                     } else {
                         if (!$this->hostverified) {
