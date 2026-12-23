@@ -192,7 +192,7 @@
 								{tip class="lms-ui-combobox" trigger="requestor_mail"}>
 							{foreach $customercontacts.emails as $item}
 								<option value="{$item.contact|escape}"{if $item.contact == $ticket.requestor_customer_mail} selected{/if}
-									>{$item.contact}{if !empty($item.name)} ({$item.name|escape}){/if}</option>
+									>{$item.contact|escape}{if !empty($item.name)} ({$item.name|escape}){/if}</option>
 							{/foreach}
 						</select>
 					</div>
@@ -214,7 +214,7 @@
 							{tip class="lms-ui-combobox" trigger="requestor_phone"}>
 							{foreach $customercontacts.phones as $item}
 								<option value="{$item.contact|escape}"{if $item.contact == $ticket.requestor_customer_phone} selected{/if}
-									>{$item.contact}{if !empty($item.name)} ({$item.name|escape}){/if}</option>
+									>{$item.contact|escape}{if !empty($item.name)} ({$item.name|escape}){/if}</option>
 							{/foreach}
 						</select>
 					</div>
