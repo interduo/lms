@@ -923,7 +923,7 @@ class Utils
             return null;
         }
 
-        $url = str_replace('%phone', $phone, $call_phone_url);
+        $url = str_replace('%phone', htmlspecialchars($phone), $call_phone_url);
         return '<a href="' . $url . '"><i class="lms-ui-icon-phone"></i></a>';
     }
 

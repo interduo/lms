@@ -160,7 +160,7 @@
 			{box_row id="smsnotify-contacts" visible=!empty($message.smsnotify)}
 				{foreach $contacts.phones as $contact}
 					<label>
-						<input type="checkbox" name="message[contacts][phones][{$contact.contact}]" value="{$contact.contact}"
+						<input type="checkbox" name="message[contacts][phones][{$contact.contact|escape}]" value="{$contact.contact|escape}"
 							class="sms-contact"
 							{if $contact.checked} checked{/if}>
 						{$contact.contact}{if $contact.name} ({$contact.name}){/if}
