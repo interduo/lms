@@ -109,7 +109,7 @@ function _smarty_function_userpaneltip($params, $template)
             . '" ';
     } elseif (ConfigHelper::getConfig('userpanel.hint') == 'classic') {
         if (isset($params['trigger']) && isset($tpl[$params['trigger']])) {
-            $result = ' onmouseover="return overlib(\'<b><font color=red>' . $error . '</font></b>\',HAUTO,VAUTO,OFFSETX,15,OFFSETY,15);" onmouseout="nd();" ';
+            $result = ' onmouseover="return overlib(\'<b><span style=&quot;color: red&quot;>' . $error . '</span></b>\',HAUTO,VAUTO,OFFSETX,15,OFFSETY,15);" onmouseout="nd();" ';
         } elseif ($params['text'] != '') {
             $result = 'onmouseover="return overlib(\'' . $text . '\',HAUTO,VAUTO,OFFSETX,15,OFFSETY,15);" onmouseout="nd();"';
         }
@@ -120,7 +120,7 @@ function _smarty_function_userpaneltip($params, $template)
         $result = "";
     } else {
         if (isset($params['trigger']) && isset($tpl[$params['trigger']])) {
-            $result = "onmouseover=\"javascript:displayhint('<font style=&quot;color: red&quot;>" . $error . "</font>')\" onmouseout=\"javascript:hidehint()\" ";
+            $result = "onmouseover=\"javascript:displayhint('<span style=&quot;color: red&quot;>" . $error . "</span>')\" onmouseout=\"javascript:hidehint()\" ";
         } else {
             $result = "onmouseover=\"javascript:displayhint('" . $text . "')\" onmouseout=\"javascript:hidehint()\" ";
         }
@@ -178,7 +178,7 @@ function _smarty_function_img($params, $template)
 
         if (ConfigHelper::getConfig('userpanel.hint')=='classic') {
             if ($tpl[$params['trigger']]) {
-                $result .= 'onmouseover="return overlib(\'<b><font color=red>'.$error.'</font></b>\',HAUTO,VAUTO,OFFSETX,15,OFFSETY,15);" onmouseout="nd();" ';
+                $result .= 'onmouseover="return overlib(\'<b><span style=&quot;color: red&quot;>'.$error.'</span></b>\',HAUTO,VAUTO,OFFSETX,15,OFFSETY,15);" onmouseout="nd();" ';
             } elseif ($params['text'] != '') {
                 $result .= 'onmouseover="return overlib(\''.$text.'\',HAUTO,VAUTO,OFFSETX,15,OFFSETY,15);" onmouseout="nd();" ';
             }

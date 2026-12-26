@@ -150,6 +150,6 @@ switch ($_RELOAD_TYPE) {
         break;
 
     default:
-        echo '<P><B><FONT COLOR="RED">'.trans('Error: Unknown reload type: "$a"!', $_RELOAD_TYPE).'</FONT></B></P>';
+        echo '<P><B><span style="color:red">'.trans('Error: Unknown reload type: "$a"!', $_RELOAD_TYPE).'</span></B></P>';
         break;
 }
