@@ -23,6 +23,7 @@
 - Prześledź wywołania od `modules/` przez `lib/LMS.class.php` do `lib/LMSManagers/`. Przed dodaniem SQL sprawdź istniejące metody, np. `$LMS->GetCustomerName($id)` i `$LMS->GetCustomerEmail($id)`. Porównaj filtry, uprawnienia, wynik dla braku danych i liczbę zapytań. Unikaj zapytań w pętli.
 - **Nie duplikuj logiki biznesowej między PHP i JavaScript.** Reguły definiuj i egzekwuj w PHP. W JavaScript korzystaj z wyników lub ograniczeń przekazanych przez serwer. Walidacja w przeglądarce służy wyłącznie wygodzie użytkownika.
 - Korzystaj z `ConfigHelper`, `trans()`, szablonów `templates/default/` i funkcji `lib/SmartyPlugins/`. Zachowaj kontrakty hooków, odpowiedzi AJAX i zmienne Smarty.
+- Do skracania i kodowania tekstu HTML wykorzystuj istniejący modyfikator `|trunescape:długość` (dla podglądu tekstu wielowierszowego `|trunescape:5000|nl2br`). W PHP korzystaj z tej samej logiki w `LMSSmartyPlugins`, jeżeli jest dostępna na danej gałęzi. Nie powielaj kodu `mb_substr()` i `htmlspecialchars()`; przy współdzieleniu modyfikatora zachowaj zgodność istniejących wywołań, encji, długości, wielokropka oraz skompilowanych szablonów.
 
 ## Tłumaczenia i panel abonenta
 
