@@ -63,7 +63,7 @@
                                         {'*'|str_repeat:8}
                                         {if !ConfigHelper::checkPrivilege('hide_voip_passwords', false)}
                                             {button type="link" icon="clipboard" class="lms-ui-button-clipboard"
-                                                data_clipboard_text=$voipaccountinfo.passwd|escape}
+                                                data_clipboard_text=$voipaccountinfo.passwd}
                                         {/if}
                                     </td>
                                 </tr>
