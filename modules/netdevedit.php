@@ -90,7 +90,9 @@ if (in_array($action, ['editip', 'formeditip', 'ipdel', 'authtype'])
 
 switch ($action) {
     case 'updatenodefield':
-        $LMS->updateNodeField($_POST['nodeid'], $_POST['field'], $_POST['val']);
+        if (!$LMS->GetNodeOwner(intval($_POST['nodeid']))) {
+            $LMS->updateNodeField($_POST['nodeid'], $_POST['field'], $_POST['val']);
+        }
         die();
     break;
 
