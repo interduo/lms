@@ -4,7 +4,8 @@
 
 ## Wynik zadania
 
-- **Implementacja** kończy się otwarciem lub aktualizacją PR i podaniem linku. Sprawdź repozytorium źródłowe, docelowe i gałąź bazową. Jeśli dla zadania istnieje już PR, zaktualizuj go. Nie scalaj go samodzielnie.
+- **Implementacja** kończy się otwarciem lub aktualizacją PR i podaniem linku, o ile nie ustalono inaczej. Sprawdź repozytorium źródłowe, docelowe i gałąź bazową. Jeśli dla zadania istnieje już PR, zaktualizuj go. Nie scalaj go samodzielnie.
+- **Domyślny cel:** bazuj na aktualnym `chilek/lms:master` (`lmsgit/lms` jest nazwą projektu), publikuj gałąź roboczą w `interduo/lms`, a PR kieruj do `chilek/lms:master`, chyba że użytkownik wskazał inną bazę (np. `stable`) lub repozytorium. Aktualizuj istniejący PR; jeśli użytkownik chce tylko gałąź albo sam otworzy PR, nie otwieraj go. Zmiany w `AGENTS.md` dotyczą forka `interduo/lms:master`, nie PR-ów do upstreamu.
 - **Przegląd** kończy się raportem. Nie zmieniaj kodu, nie twórz commitów ani PR.
 - Zacznij od `git status --short --branch` i `git remote -v`. Zachowaj cudze zmiany. Pracuj na gałęzi zadania.
 
@@ -23,6 +24,11 @@
 - **Nie duplikuj logiki biznesowej między PHP i JavaScript.** Reguły definiuj i egzekwuj w PHP. W JavaScript korzystaj z wyników lub ograniczeń przekazanych przez serwer. Walidacja w przeglądarce służy wyłącznie wygodzie użytkownika.
 - Korzystaj z `ConfigHelper`, `trans()`, szablonów `templates/default/` i funkcji `lib/SmartyPlugins/`. Zachowaj kontrakty hooków, odpowiedzi AJAX i zmienne Smarty.
 
+## Tłumaczenia i panel abonenta
+
+- Nowe komunikaty zapisuj po angielsku w `trans()` (również `{trans(...)}` w Smarty), a polskie tłumaczenia dodawaj do `lib/locale/pl_PL/strings.php` (np. `$_LANG['New message'] = 'Nowa wiadomość';`). Najpierw wyszukaj istniejący klucz i użyj go ponownie. Zachowuj znaczniki podstawień, np. `$a`, oraz interpunkcję w całej tłumaczonej frazie. Nie sklejaj tłumaczeń z oddzielnych fragmentów.
+- eBOK (`userpanel/`) ma własną klasę sesji w `userpanel/lib/Session.class.php`, punkt wejścia `userpanel/index.php`, tłumaczenia `userpanel/lib/locale/pl_PL/strings.php` i tłumaczenia modułów w `userpanel/modules/<moduł>/locale/pl_PL/strings.php`. Sprawdź wspólne szablony `userpanel/templates/`, szablony modułów oraz nadpisania w `userpanel/style/bclean/templates/` i `userpanel/modules/<moduł>/style/bclean/templates/`. Zmiany zachowania i wyglądu weryfikuj w obu motywach (`default`, `bclean`), nie zakładaj tożsamości sesji z panelem administracyjnym.
+
 ## SQL i schemat bazy
 
 - Przekazuj wartości osobno do LMSDB, np. `$DB->GetOne('SELECT id FROM customers WHERE id = ?', [$id])`. LMSDB rozwija `?` w `_query_parser()` po stronie PHP. Nie cytuj parametrów ani znaczników. Sprawdź liczbę i kolejność argumentów.
@@ -30,16 +36,31 @@
 - Gdy dane pochodzą z powiązanych tabel, unikaj `WHERE … IN (SELECT …)` i pobierania listy ID w osobnym zapytaniu. Preferuj `LEFT JOIN`, gdy trzeba zachować także rekordy bez dopasowania. Jeśli wymagane jest dopasowanie, użyj `INNER JOIN` lub `EXISTS`.
 - Po zmianie złączeń sprawdź przypadki z zerem, jednym i wieloma dopasowaniami. Zachowaj zakres uprawnień, liczebność wyników, sumy, paginację i obsługę `NULL`. Porównaj plany przez `EXPLAIN`, jeśli celem jest wydajność.
 - Dla zgodności MySQL i PostgreSQL korzystaj z `?NOW?`, `?LIKE?`, `Concat()`, `GroupConcat()` i `RegExp()` zgodnie z przeznaczeniem. Pamiętaj, że `GetAll()` może zwrócić `null`.
+- **Migracje:** uruchom `devel/dbinfo_version_bump.sh RRRRMMDDNN` z wolnym numerem większym od aktualnego `DBVERSION` na docelowej gałęzi. Skrypt aktualizuje `DBVERSION`, wpisy `dbinfo` w obu schematach i generuje brakujące pliki migracji obu silników wraz z aktualizacją `dbinfo`. Uzupełnij wygenerowane migracje i właściwą strukturę tabel, indeksów i ograniczeń w obu schematach; nie wykonuj ręcznie samego podbicia wersji. Stosuj wzorce z istniejących migracji, w tym `$DB->ResourceExists()` tam, gdzie konieczne jest sprawdzenie istnienia zasobu (w skrypcie migracji użyj `$this->ResourceExists()`). Nie zmieniaj migracji już wydanych. Po rebase ponownie sprawdź kolizje numerów.
 - Przy zmianie schematu rdzenia utrzymuj w jednym commicie obie migracje `lib/upgradedb/{mysql,postgres}.NNNNNNNNNN.php`, aktualizację `dbinfo`, `DBVERSION` w `lib/LMSDB_common.class.php` oraz odpowiednie zmiany w `doc/lms.mysql` i `doc/lms.pgsql`.
 
 ## Bezpieczeństwo
 
 - **Uprawnienia i IDOR.** Przy każdym żądaniu sprawdź na serwerze uprawnienia do operacji, oddziału i konkretnego obiektu. Stosuj te same ograniczenia w widokach, AJAX, pobieraniu plików i eksporcie. Przy braku uprawnień odmów dostępu.
 - **Walidacja i CSRF.** Sprawdzaj typ, zakres i dopuszczalne wartości. Dla operacji zmieniających stan korzystających z sesji stosuj mechanizm ochrony CSRF projektu. Nie zmieniaj danych przez GET.
-- **XSS.** Koduj dane przy wyświetlaniu odpowiednio do kontekstu HTML, atrybutu, URL lub JavaScript. Unikaj wstawiania niezaufanego HTML do DOM.
+- **XSS.** Wymagaj `|escape` w Smarty dla wartości, które mogą zawierać niezaufane dane (również dane zapisane wcześniej w bazie oraz argumenty tłumaczeń), w tekście HTML i cytowanych atrybutach, np. `{$name|escape}` i `title="{$name|escape}"`. Jeśli wspólny komponent już koduje dany parametr, nie koduj go drugi raz. W ciągu JavaScript używaj odpowiedniego kodowania, np. `const name = '{$name|escape:'javascript'}';` w bloku `<script>`. Dla struktur przekazywanych z PHP do `<script>` użyj `json_encode()` z flagami `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT` i wstaw wyłącznie tak przygotowany JSON. Preferuj cytowane atrybuty `data-*` z `|escape` oraz odczyt przez JavaScript zamiast sklejania kodu w atrybutach `onclick`. Samo `|escape` nie zabezpiecza kontekstu JavaScript ani schematu URL; waliduj dozwolony schemat adresu, koduj jego składowe i końcowy atrybut HTML. W DOM używaj `textContent` lub `.text()` zamiast `.html()` dla niezaufanego tekstu.
 - **SSRF.** Ogranicz połączenia wychodzące do dozwolonych protokołów, hostów, portów i adresów IP. Wyłącz automatyczne przekierowania lub sprawdzaj każdy kolejny cel.
 - **Pliki i Path Traversal.** Sprawdzaj rozmiar, rozszerzenie i rzeczywisty typ pliku. Nadawaj nazwy na serwerze, przechowuj pliki poza katalogiem publicznym i sprawdzaj, czy docelowa ścieżka pozostaje w dozwolonym katalogu.
 - **Eksport i poufność.** Eksportuj wyłącznie dozwolone pola i rekordy. Zabezpiecz tekst w CSV i arkuszach przed interpretacją jako formuły. Nie umieszczaj sekretów ani danych klientów w logach diagnostycznych, commitach i opisach PR.
+
+- **Zgłaszanie luk:** przestrzegaj `SECURITY.md`. Szczegóły niezałatanych podatności i materiały pozwalające je odtworzyć przekazuj wyłącznie uzgodnionym prywatnym kanałem, zgodnie z polityką projektu (`security@lms.org.pl` lub `security@lms.plus`). Nie publikuj ich w publicznych issue, PR, komentarzach, nazwach commitów ani testach. Nie wysyłaj zgłoszenia ani publicznej poprawki ujawniającej lukę bez uzgodnienia z użytkownikiem i maintainerem.
+
+## Środowisko testowe
+
+- W odizolowanym checkoutcie zainstaluj PHP zgodne z `composer.json`, rozszerzenia wymagane przez projekt oraz sterowniki `mysqli` i `pgsql`. Uruchom `composer install` z katalogu głównego LMS, z zależnościami deweloperskimi i standardowymi hookami instalacji. Sprawdź `composer check-platform-reqs`; nie wyłączaj wymagań platformy, żeby ukryć braki środowiska. Jeśli używasz zewnętrznego `vendor_dir`, ustaw odpowiadający mu `COMPOSER_VENDOR_DIR`. Po zmianie klas objętych classmapą odśwież mapę przez `composer dump-autoload`.
+- Wzór konfiguracji jest w `sample/lms.ini`. Domyślny plik to `/etc/lms/lms.ini`; `index.php` oraz `userpanel/index.php` obsługują też lokalne `lms.ini` i konfiguracje dla hosta, a eBOK także plik w katalogu nadrzędnym. Skonfiguruj oddzielną instancję testową z sekcją `[database]` (`type`, `host`, `user`, `password`, `database`) i katalogami z `[directories]`. Nie zapisuj danych dostępowych w Git. Zapewnij procesowi PHP wymagane prawa do katalogów roboczych, bez publicznego dostępu do plików prywatnych. Wyłącz rzeczywiste wysyłki i zadania cykliczne.
+- Zainstaluj lub uruchom osobne testowe serwery MySQL/MariaDB i PostgreSQL, z dedykowanymi kontami i nowymi bazami (nigdy produkcyjnymi). Przykładowe polecenia w środowisku testowym, ze skonfigurowanym uwierzytelnieniem CLI: `mysql -e 'CREATE DATABASE lms_test CHARACTER SET utf8mb4;'`, `mysql lms_test < doc/lms.mysql`, `createdb -E UTF8 lms_test`, `psql -X -v ON_ERROR_STOP=1 -d lms_test -f doc/lms.pgsql`. Twórz bazę jako uprawnione konto testowe i przyznaj aplikacji prawa tylko do jej bazy/schematu. Dla każdej instancji ustaw odpowiednio `type = mysqli` lub `type = postgres` w `[database]`. Przetestuj czystą instalację i migrację z osobnej kopii schematu wersji bazowej z fikcyjnymi danymi. Przed każdą operacją zmieniającą bazę sprawdź jej adres i nazwę. `.travis.yml` jest przykładem kontroli schematów i lintów, nie pełnym testem działania aplikacji. Jeśli którejś bazy lub ścieżki działania nie udało się uruchomić, jawnie podaj ograniczenie.
+
+## Pluginy
+
+- Przykład struktury i hooków znajdziesz w `plugins/PluginExample/PluginExample.php` oraz `plugins/PluginExample/handlers/`. Korzystaj z `LMSPlugin`, `registerHandlers()` i istniejących hooków `executeHook()`; handler powinien zachować kontrakt danych wejściowych i zwracanych. Sprawdź również zachowanie bez włączonego pluginu.
+- Katalog pluginów określa `[directories] plugin_dir` (`PLUGIN_DIR` / `PLUGINS_DIR`; domyślnie `<sys_dir>/plugins`). Nie zakładaj, że pluginy znajdują się wewnątrz checkoutu. Statyczna classmapa `plugins/` w `composer.json` obejmuje tylko ten katalog repozytorium. Gdy plugin jest zewnętrzny, sprawdź jego `composer.json`, autoload i sposób scalania konfiguracji przez `lms/composer-plugin` (`%plugin_dir%/*/composer.json`); sama classmapa rdzenia nie gwarantuje załadowania jego klas. Po zmianie pluginu sprawdź autoload w rzeczywistym układzie katalogów.
+- Plugin z własnym schematem używa `PLUGIN_DB_VERSION` i mechanizmu `LMSPlugin::upgradeDb()` (`LMSDB::UpgradeDb()` z katalogami `lib/` i `doc/` pluginu). Migracje umieszczaj w jego `lib/upgradedb/`, a ewentualne schematy w jego `doc/`, według wzorca właściwego dla pluginu i silników. Nie podbijaj wersji bazy rdzenia dla samodzielnej zmiany schematu pluginu.
 
 ## Weryfikacja lokalna
 
