@@ -60,7 +60,11 @@
                                         {trans("Password:")}
                                     </td>
                                     <td class="nobr">
-                                        {if ConfigHelper::checkPrivilege('hide_voip_passwords', false)}{'*'|str_repeat:8}{else}{$voipaccountinfo.passwd}{/if}
+                                        {'*'|str_repeat:8}
+                                        {if !ConfigHelper::checkPrivilege('hide_voip_passwords', false)}
+                                            {button type="link" icon="clipboard" class="lms-ui-button-clipboard"
+                                                data_clipboard_text=$voipaccountinfo.passwd|escape}
+                                        {/if}
                                     </td>
                                 </tr>
                                 {/block}
