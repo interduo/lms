@@ -115,7 +115,7 @@ if (is_array($numberplanedit) && count($numberplanedit)) {
     $numberplan = $numberplanedit;
 }
 
-$layout['pagetitle'] = trans('Numbering Plan Edit: $a', $template);
+$layout['pagetitle'] = trans('Numbering Plan Edit: $a', htmlspecialchars($template));
 
 $SESSION->add_history_entry();
 
