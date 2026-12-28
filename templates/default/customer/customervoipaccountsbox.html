@@ -96,7 +96,11 @@
 						</div>
 						<div class="lms-ui-tab-table-wrapper col-2">
 							<div class="lms-ui-tab-table-column password">
-								{if ConfigHelper::checkPrivilege('hide_voip_passwords', false)}{'*'|str_repeat:8}{else}{$voipaccount.passwd}{/if}
+								{'*'|str_repeat:8}
+								{if !ConfigHelper::checkPrivilege('hide_voip_passwords', false)}
+									{button type="link" icon="clipboard" class="lms-ui-button-clipboard"
+										data_clipboard_text=$voipaccount.passwd}
+								{/if}
 							</div>
 							<div class="lms-ui-tab-table-column number">
 								{foreach $voipaccount.phones as $phone}

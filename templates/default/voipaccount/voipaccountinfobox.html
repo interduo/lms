@@ -30,7 +30,7 @@
         {block name="voipaccountinfobox-login"}
         <tr>
             <td>
-                <img src="img/voip.gif" alt="">
+                {icon name="phone"}
             </td>
             <td class="bold">
                 {$voipaccountinfo.login} ({$voipaccountinfo.id|string_format:"%04d"})
@@ -54,20 +54,24 @@
                                 {block name="voipaccountinfobox-password"}
                                 <tr>
                                     <td>
-                                        <img src="img/passwd.gif" alt="{trans("Password:")}">
+                                        {icon name="password"}
                                     </td>
                                     <td class="bold nobr">
                                         {trans("Password:")}
                                     </td>
                                     <td class="nobr">
-                                        {if ConfigHelper::checkPrivilege('hide_voip_passwords', false)}{'*'|str_repeat:8}{else}{$voipaccountinfo.passwd}{/if}
+                                        {'*'|str_repeat:8}
+                                        {if !ConfigHelper::checkPrivilege('hide_voip_passwords', false)}
+                                            {button type="link" icon="clipboard" class="lms-ui-button-clipboard"
+                                                data_clipboard_text=$voipaccountinfo.passwd}
+                                        {/if}
                                     </td>
                                 </tr>
                                 {/block}
                                 {block name="voipaccountinfobox-phone"}
                                 <tr>
                                     <td>
-                                        <img src="img/phone.gif" alt="{trans("Phone number")}">
+                                        {icon name="phone"}
                                     </td>
                                     <td class="bold nobr">
                                         {if $voipaccountinfo['numbers']|size > 1}
@@ -102,7 +106,7 @@
                                 {block name="voipaccountinfobox-customer"}
                                 <tr>
                                     <td>
-                                        <img src="img/customer.gif" alt="{trans("Customer:")}">
+                                        {icon name="customer"}
                                     </td>
                                     <td class="bold nobr">
                                         {trans("Customer:")}
@@ -116,7 +120,7 @@
                                 {if $voipaccountinfo.location}
                                 <tr>
                                     <td>
-                                        <img src="img/home.gif" alt="{trans('Location:')}">
+                                        {icon name="home"}
                                     </td>
                                      <td class="bold nobr">
                                         {trans("Location:")}
@@ -145,7 +149,7 @@
                                 {block name="voipaccountinfobox-status"}
                                 <tr>
                                     <td>
-                                        <a href="?m=voipaccountset&id={$voipaccountinfo.id}"><img src="img/{if ! $voipaccountinfo.access}no{/if}access.gif" alt=""></a>
+                                        <a href="?m=voipaccountset&id={$voipaccountinfo.id}">{if $voipaccountinfo.access}{icon name="connected"}{else}{icon name="disconnected"}{/if}</a>
                                     </td>
                                     <td class="bold nobr">
                                         {trans("Status:")}
@@ -158,7 +162,7 @@
                                 {block name="voipaccountinfobox-cost_limit"}
                                 <tr>
                                     <td>
-                                        <img src="img/money.gif" alt="">
+                                        {icon name="money"}
                                     </td>
                                     <td class="bold nobr">
                                         {trans("Cost limit:")}
@@ -175,7 +179,7 @@
                                 {block name="voipaccountinfobox-balance"}
                                 <tr>
                                     <td>
-                                        <img src="img/money.gif" alt="">
+                                        {icon name="money"}
                                     </td>
                                     <td class="bold nobr">
                                         {trans("Balance:<!voip>")}
@@ -188,7 +192,7 @@
                                 {block name="voipaccountinfobox-flags"}
                                 <tr>
                                     <td>
-                                        <img src="img/settings.gif" alt="">
+                                        {icon name="configuration"}
                                     </td>
                                     <td class="bold">
                                         {trans("Settings:")}
@@ -232,7 +236,7 @@
                                 {block name="voipaccountinfobox-events"}
                                 <tr>
                                     <td>
-                                        <img src="img/info.gif" alt="">
+                                        {icon name="info"}
                                     </td>
                                     <td class="bold">
                                         {trans("Created:")}
@@ -256,7 +260,7 @@
                                 {if $voipaccountinfo.description}
                                 <TR>
                                     <TD>
-                                        <IMG SRC="img/info1.gif" ALT="">
+                                        {icon name="optional-info"}
                                     </TD>
                                     <TD>
                                         <TABLE WIDTH="100%" CELLPADDING="5">

@@ -94,6 +94,11 @@ class LMSSmartyPlugins
                 case 'disabled':
                     ${$name} = !empty($value);
                     break;
+                case 'data_clipboard_text':
+                case 'data-clipboard-text':
+                    $other_attributes .= ' data-clipboard-text="'
+                        . htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+                    break;
                 default:
                     $other_attributes .= ' ' . str_replace('_', '-', $name) . '="' . $value . '"';
                     break;
@@ -111,7 +116,8 @@ class LMSSmartyPlugins
             . ($external ? ' rel="external"' : '')
             . ($resourceid ? ' data-resourceid="' . $resourceid . '"' : '')
             . ($data_url ? ' data-url="' . $data_url . '"' : '')
-            . ($clipboard ? ' data-clipboard-text="' . $clipboard . '"' : '')
+            . ($clipboard ? ' data-clipboard-text="'
+                . htmlspecialchars((string) $clipboard, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"' : '')
             . $other_attributes
             . ($visible ? '' : ' style="display: none;"')
             . ($disabled ? ' disabled' : '') . '>'
