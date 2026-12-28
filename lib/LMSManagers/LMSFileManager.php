@@ -37,10 +37,11 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
             return false;
         }
 
+        $isMessageContainer = $containerType == 'messageid';
+        $column = $isMessageContainer ? 'c.messageid' : 'c.id';
         if ($fileId === null) {
             $result = $this->db->GetOne(
-                'SELECT
-                    c.id
+                'SELECT ' . $column . '
                 FROM filecontainers c
                 WHERE
                     c.id = ?
@@ -56,8 +57,7 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
             }
 
             $result = $this->db->GetOne(
-                'SELECT
-                    f.id
+                'SELECT ' . $column . '
                 FROM filecontainers c
                 JOIN files f ON f.containerid = c.id
                 WHERE
@@ -69,6 +69,11 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
                     $fileId,
                 ]
             );
+        }
+
+        if (!empty($result) && $isMessageContainer) {
+            $message_manager = new LMSMessageManager($this->db, $this->auth, $this->cache, $this->syslog);
+            return $message_manager->checkUserMessagePermission($result);
         }
 
         return !empty($result);

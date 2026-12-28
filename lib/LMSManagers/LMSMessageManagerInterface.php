@@ -30,6 +30,8 @@
  */
 interface LMSMessageManagerInterface
 {
+    public function checkUserMessagePermission(int|string $messageId): bool;
+
     public function GetMessages($customerid, $limit = null);
 
     public function MessageTemplateExists($type, $name);
