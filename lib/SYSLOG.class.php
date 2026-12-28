@@ -363,9 +363,47 @@ class SYSLOG
         //$this->transid = $this->DB->GetLastInsertID('logtransactions');
     }
 
-    private static function isUserSecretProperty($name)
+    private static function isPrivateProperty($name)
     {
-        return in_array($name, ['passwd', 'netpasswd', 'twofactorauthsecretkey'], true);
+        return in_array($name, ['passwd', 'password', 'netpasswd', 'twofactorauthsecretkey', 'pin', 'ssn', 'icn'], true);
+    }
+
+    private static function maskPrivateProperty($name, $value)
+    {
+        if ($name == 'ssn') {
+            if ($value === null || $value === '') {
+                return $value;
+            }
+            if (preg_match('/^([0-9]{3})[0-9]{6}([0-9]{2})$/D', $value, $matches)) {
+                return $matches[1] . '******' . $matches[2];
+            }
+            if (preg_match('/^[0-9]{3}\*{6}[0-9]{2}$/D', $value)) {
+                return $value;
+            }
+        }
+
+        return '***';
+    }
+
+    private static function isSensitiveConfigName($name)
+    {
+        return !is_string($name) || $name === '' || preg_match('/pass|token|key|secret/i', $name);
+    }
+
+    private static function isConfigResource($resource)
+    {
+        return in_array(intval($resource), [self::RES_UICONF, self::RES_DAEMONCONF], true);
+    }
+
+    // Only the name recorded with the same value proves whether a historical value may be shown.
+    private static function publicConfigValueCondition()
+    {
+        return "EXISTS (SELECT 1 FROM logmessagedata cfg
+            WHERE cfg.logmessageid = lm.id AND cfg.name = 'var' AND cfg.value <> ''
+                AND LOWER(cfg.value) NOT LIKE '%pass%'
+                AND LOWER(cfg.value) NOT LIKE '%token%'
+                AND LOWER(cfg.value) NOT LIKE '%key%'
+                AND LOWER(cfg.value) NOT LIKE '%secret%')";
     }
 
     public function AddMessage($resource, $operation, $data = null, $keys = null)
@@ -383,20 +421,23 @@ class SYSLOG
 			VALUES(?, ?, ?)', array($this->transid, $resource, $operation));
         $id = $this->DB->GetLastInsertID('logmessages');
         if (!empty($data) && is_array($data)) {
-            if (($resource == self::RES_UICONF || $resource == self::RES_DAEMONCONF)
-                && array_key_exists('value', $data)) {
+            if (self::isConfigResource($resource) && array_key_exists('value', $data)) {
                 $var = $data['var'] ?? $this->DB->GetOne(
                     $resource == self::RES_UICONF
                         ? 'SELECT var FROM uiconfig WHERE id = ?'
                         : 'SELECT var FROM daemonconfig WHERE id = ?',
                     [$data[$resource] ?? 0]
                 );
-                if (!is_string($var) || $var === '' || preg_match('/pass|token|key|secret/i', $var)) {
+                if (self::isSensitiveConfigName($var)) {
                     $data['value'] = '***';
+                } elseif (!isset($data['var'])) {
+                    $data['var'] = $var;
                 }
             }
             foreach ($data as $resourcetype => $val) {
-                if ($resource == self::RES_USER && self::isUserSecretProperty($resourcetype)) {
+                if (self::isPrivateProperty($resourcetype)) {
+                    $val = self::maskPrivateProperty($resourcetype, $val);
+                } elseif ($resource == self::RES_NETDEV && $resourcetype == 'secret') {
                     $val = '***';
                 }
                 if (((is_int($resourcetype) && isset(self::$resource_keys[$resourcetype]))
@@ -447,13 +488,19 @@ class SYSLOG
             $args[] = $value;
         }
         if ($propname != '' && $propvalue != '') {
+            if (self::isPrivateProperty($propname)) {
+                return [];
+            }
             $joins[] = 'JOIN logmessagedata lmd ON lmd.logmessageid = lm.id';
             $where[] = 'lmd.name = ? AND lmd.value ?LIKE? ?';
             $args[] = $propname;
             $args[] = '%' . $propvalue . '%';
-            if (self::isUserSecretProperty($propname)) {
+            if ($propname == 'secret') {
                 $where[] = 'lm.resource <> ?';
-                $args[] = self::RES_USER;
+                $args[] = self::RES_NETDEV;
+            } elseif ($propname == 'value') {
+                $where[] = '(lm.resource NOT IN ? OR ' . self::publicConfigValueCondition() . ')';
+                $args[] = [self::RES_UICONF, self::RES_DAEMONCONF];
             }
         }
         if ($resource) {
@@ -565,7 +612,11 @@ class SYSLOG
             $data['name'] = '';
         }
 
-        if (($data['resource'] ?? null) == self::RES_USER && self::isUserSecretProperty($data['name'])) {
+        if (self::isPrivateProperty($data['name'])) {
+            $data['value'] = self::maskPrivateProperty($data['name'], $data['value'] ?? null);
+            return;
+        }
+        if (($data['resource'] ?? null) == self::RES_NETDEV && $data['name'] == 'secret') {
             $data['value'] = '***';
             return;
         }
@@ -698,7 +749,14 @@ class SYSLOG
                     unset($key);
                 }
                 if (!empty($msg['data'])) {
+                    if (self::isConfigResource($msg['resource']) && isset($msg['data']['value'])
+                        && self::isSensitiveConfigName($msg['data']['var']['value'] ?? null)) {
+                        $msg['data']['value']['value'] = '***';
+                    }
                     foreach ($msg['data'] as $dname => &$data) {
+                        if (self::isPrivateProperty($dname) || ($msg['resource'] == self::RES_NETDEV && $dname == 'secret')) {
+                            $data['name'] = $dname;
+                        }
                         $data['resource'] = $msg['resource'];
                         $this->DecodeMessageData($data);
                         $msg['text'] .= ', ' . $dname . ': ' . $data['value'];
@@ -749,14 +807,16 @@ class SYSLOG
 
     public function GetResourcePropertyValues($type, $name)
     {
-        if ($type == self::RES_USER && self::isUserSecretProperty($name)) {
+        if (self::isPrivateProperty($name) || ($type == self::RES_NETDEV && $name == 'secret')) {
             return [];
         }
 
         $values = $this->DB->GetCol(
             'SELECT DISTINCT value FROM logmessagedata lmd
 			JOIN logmessages lm ON lm.id = lmd.logmessageid
-			WHERE lm.resource = ? AND lmd.name = ? AND lmd.value <> ? ORDER BY value LIMIT 20',
+			WHERE lm.resource = ? AND lmd.name = ? AND lmd.value <> ?'
+                . (self::isConfigResource($type) && $name == 'value' ? ' AND ' . self::publicConfigValueCondition() : '')
+                . ' ORDER BY value LIMIT 20',
             array($type, $name, '')
         );
         return $values;
@@ -792,7 +852,9 @@ class SYSLOG
         // get all resource property values
         foreach ($names as $name) {
             $value = $this->DB->GetCol(
-                'SELECT lmd.value FROM logmessagedata lmd
+                'SELECT ' . (self::isConfigResource($type) && $name == 'value'
+                    ? "CASE WHEN " . self::publicConfigValueCondition() . " THEN lmd.value ELSE '***' END"
+                    : 'lmd.value') . ' FROM logmessagedata lmd
 				JOIN logmessages lm ON lm.id = lmd.logmessageid
 				JOIN logmessagekeys lmk ON lmk.logmessageid = lm.id
 				JOIN logtransactions lt ON lt.id = lm.transactionid
