@@ -32,6 +32,7 @@
 ## SQL i schemat bazy
 
 - Przekazuj wartości osobno do LMSDB, np. `$DB->GetOne('SELECT id FROM customers WHERE id = ?', [$id])`. LMSDB rozwija `?` w `_query_parser()` po stronie PHP. Nie cytuj parametrów ani znaczników. Sprawdź liczbę i kolejność argumentów.
+- Dla list stosuj `IN ?` i przekazuj tablicę jako pojedynczą wartość parametru (np. `$DB->GetCol('SELECT id FROM customers WHERE id IN ?', [$ids])`). Rozróżniaj parametry zapytania `[$id]` od wartości tablicowej `[$ids]`. Nie wywołuj `Escape()` na danych przekazywanych do `?`, ponieważ parser sam je koduje. Jeśli fragment SQL trzeba złożyć dynamicznie, użyj `' IN ' . $this->db->Escape($ids)`, bez dodatkowych nawiasów; dla list identyfikatorów najpierw użyj `Utils::filterIntegers()`. Jeśli po filtracji lista jest pusta i ma nie dopasować żadnego rekordu, przekaż `[null]` (powstanie `IN (NULL)`), nie `[]` i nie pomijaj ograniczenia dostępu. Zachowaj specjalne znaczenie filtrów, np. wartości oznaczające wszystkie lub brak przypisania.
 - Nazwy tabel, kolumn i kierunki sortowania wybieraj ze stałej mapy dozwolonej dla danego zapytania. Nie wstawiaj do SQL tekstu z żądania.
 - Gdy dane pochodzą z powiązanych tabel, unikaj `WHERE … IN (SELECT …)` i pobierania listy ID w osobnym zapytaniu. Preferuj `LEFT JOIN`, gdy trzeba zachować także rekordy bez dopasowania. Jeśli wymagane jest dopasowanie, użyj `INNER JOIN` lub `EXISTS`.
 - Po zmianie złączeń sprawdź przypadki z zerem, jednym i wieloma dopasowaniami. Zachowaj zakres uprawnień, liczebność wyników, sumy, paginację i obsługę `NULL`. Porównaj plany przez `EXPLAIN`, jeśli celem jest wydajność.
@@ -42,8 +43,10 @@
 ## Bezpieczeństwo
 
 - **Uprawnienia i IDOR.** Przy każdym żądaniu sprawdź na serwerze uprawnienia do operacji, oddziału i konkretnego obiektu. Stosuj te same ograniczenia w widokach, AJAX, pobieraniu plików i eksporcie. Przy braku uprawnień odmów dostępu.
+- W kontrolach dostępu preferuj istniejący `customerview` (uwzględnia wykluczone grupy i oddziały bieżącego użytkownika; sprawdź też zakres typów klientów) zamiast kopiowania warunków dostępu w każdym module. Dla oddziałów sprawdź semantykę `vdivisions` i `CheckDivisionsAccess()`; jeśli widok nie ogranicza uprawnień, nie zakładaj, że sam JOIN zabezpiecza dostęp. Rozszerzenie globalnego widoku uprawnień przygotuj jako niezależną zmianę po prześledzeniu wszystkich jego użytkowników i weryfikacji obu silników bazodanowych.
 - **Walidacja i CSRF.** Sprawdzaj typ, zakres i dopuszczalne wartości. Dla operacji zmieniających stan korzystających z sesji stosuj mechanizm ochrony CSRF projektu. Nie zmieniaj danych przez GET.
 - **XSS.** Wymagaj `|escape` w Smarty dla wartości, które mogą zawierać niezaufane dane (również dane zapisane wcześniej w bazie oraz argumenty tłumaczeń), w tekście HTML i cytowanych atrybutach, np. `{$name|escape}` i `title="{$name|escape}"`. Jeśli wspólny komponent już koduje dany parametr, nie koduj go drugi raz. W ciągu JavaScript używaj odpowiedniego kodowania, np. `const name = '{$name|escape:'javascript'}';` w bloku `<script>`. Dla struktur przekazywanych z PHP do `<script>` użyj `json_encode()` z flagami `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT` i wstaw wyłącznie tak przygotowany JSON. Preferuj cytowane atrybuty `data-*` z `|escape` oraz odczyt przez JavaScript zamiast sklejania kodu w atrybutach `onclick`. Samo `|escape` nie zabezpiecza kontekstu JavaScript ani schematu URL; waliduj dozwolony schemat adresu, koduj jego składowe i końcowy atrybut HTML. W DOM używaj `textContent` lub `.text()` zamiast `.html()` dla niezaufanego tekstu.
+- Dla tekstu w JS wykorzystuj istniejące `escapeHtml()` wtedy, gdy trafia do HTML; dla wartości wstawianej przez Smarty do literału JS używaj `|escape:'javascript'`. Jeśli później tekst zostanie zinterpretowany jako HTML (np. tooltip), zabezpiecz także warstwę HTML. Domyślnie używaj zwykłego `|escape`; nie wyłączaj ponownego kodowania encji bez uzasadnienia zgodnością z istniejącymi danymi. Gdy HTML tooltipu jest osadzany w atrybucie HTML, zakoduj najpierw wartości wewnątrz tooltipu, potem cały atrybut; unikaj nieczytelnych zagnieżdżonych `htmlspecialchars(htmlspecialchars(...))`.
 - **SSRF.** Ogranicz połączenia wychodzące do dozwolonych protokołów, hostów, portów i adresów IP. Wyłącz automatyczne przekierowania lub sprawdzaj każdy kolejny cel.
 - **Pliki i Path Traversal.** Sprawdzaj rozmiar, rozszerzenie i rzeczywisty typ pliku. Nadawaj nazwy na serwerze, przechowuj pliki poza katalogiem publicznym i sprawdzaj, czy docelowa ścieżka pozostaje w dozwolonym katalogu.
 - **Eksport i poufność.** Eksportuj wyłącznie dozwolone pola i rekordy. Zabezpiecz tekst w CSV i arkuszach przed interpretacją jako formuły. Nie umieszczaj sekretów ani danych klientów w logach diagnostycznych, commitach i opisach PR.
@@ -71,7 +74,7 @@
 
 ## Commity i PR
 
-Jeden commit obejmuje jeden spójny efekt funkcjonalny. Łącz zależne zmiany w PHP, SQL i szablonach. Rozdziel niezależne poprawki nawet w tym samym pliku, używając `git add -p`. Każdy commit powinien działać samodzielnie po zastosowaniu poprzednich.
+Jeden commit obejmuje jeden spójny efekt funkcjonalny. Łącz zależne zmiany w PHP, SQL i szablonach. Rozdziel niezależne poprawki nawet w tym samym pliku, używając `git add -p`. Każdy commit powinien działać samodzielnie po zastosowaniu poprzednich. Większe, niezależne zmiany wydzielaj do dedykowanych PR-ów; nie rozbudowuj zbiorczego PR przy okazji review. Uwagi maintainera scalaj z commitem, którego dotyczą, po sprawdzeniu aktualnej gałęzi bazowej i tego, czy poprawka nie została już przeniesiona do upstreamu.
 
 Zacznij tytuł każdego commitu dokładnie jednym z poniższych prefiksów. Po nim krótko opisz efekt po angielsku.
 
@@ -82,6 +85,7 @@ Zacznij tytuł każdego commitu dokładnie jednym z poniższych prefiksów. Po n
 | `enhancement:` | Rozszerzenie funkcji | `enhancement: add a customer group filter` |
 | `devel:` | Narzędzia programistyczne, konfiguracja budowania lub CI | `devel: lint changed PHP files in CI` |
 | `security:` | Poprawa bezpieczeństwa | `security: enforce access checks on customer exports` |
+| `bugfix/security:` | Poprawa błędu bezpieczeństwa, zgodnie z konwencją LMS | `bugfix/security: escape customer contact data in webui` |
 
 - Przed commitem sprawdź `git diff --cached` i `git diff --cached --check`. Nie dodawaj podpisów współautorstwa ani automatycznych stopek w commitach i PR.
 - Przed wysłaniem przejrzyj `git log --format=%B --stat <baza>..HEAD` i `git diff <baza>...HEAD`. Sprawdź prefiksy, brak wpisów `Co-authored-by`, testów i pobocznych zmian w każdym własnym commicie.
