@@ -180,6 +180,18 @@ class LMSDB_driver_postgres extends LMSDB_common implements LMSDBDriverInterface
         return $this->_result;
     }
 
+    protected function _driver_execute_prepared($query, array $inputarray)
+    {
+        $index = 0;
+        $this->_query = $query;
+        $query = preg_replace_callback('/\?/', function () use (&$index) {
+            return '$' . ++$index;
+        }, $query);
+        $this->_result = @pg_query_params($this->_dblink, $query, $inputarray);
+        $this->_error = !$this->_result;
+        return $this->_result;
+    }
+
     /**
      * Executes multiple queries at once.
      *

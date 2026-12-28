@@ -422,7 +422,7 @@ class SYSLOG
         $id = $this->DB->GetLastInsertID('logmessages');
         if (!empty($data) && is_array($data)) {
             if (self::isConfigResource($resource) && array_key_exists('value', $data)) {
-                $var = $data['var'] ?? $this->DB->GetOne(
+                $var = $data['var'] ?? $this->DB->GetOnePrepared(
                     $resource == self::RES_UICONF
                         ? 'SELECT var FROM uiconfig WHERE id = ?'
                         : 'SELECT var FROM daemonconfig WHERE id = ?',

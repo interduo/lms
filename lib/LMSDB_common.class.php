@@ -138,11 +138,19 @@ abstract class LMSDB_common implements LMSDBInterface
      */
     public function Execute($query, ?array $inputarray = null)
     {
+        return $this->executeQuery($query, $inputarray, false);
+    }
+
+    private function executeQuery($query, ?array $inputarray, bool $prepared)
+    {
         if ($this->debug) {
             $start = microtime(true);
         }
 
-        if (!$this->_driver_execute($this->_query_parser($query, $inputarray))) {
+        $result = $prepared
+            ? $this->_driver_execute_prepared($query, $inputarray)
+            : $this->_driver_execute($this->_query_parser($query, $inputarray));
+        if (!$result) {
             $this->errors[] = array(
                 'query' => $this->_query,
                 'error' => $this->_driver_geterror(),
@@ -306,6 +314,36 @@ abstract class LMSDB_common implements LMSDBInterface
         $row = $this->_driver_fetchrow_num();
 
         return is_array($row) ? reset($row) : $row;
+    }
+
+    /**
+     * Executes a single-value lookup using native query parameters.
+     * Other query forms continue to use the existing API.
+     */
+    public function GetOnePrepared($query, array $inputarray)
+    {
+        if (!preg_match(
+            '/\ASELECT [a-z_][a-z0-9_]* FROM [a-z_][a-z0-9_]* WHERE [a-z_][a-z0-9_]* = \?'
+                . '(?: AND [a-z_][a-z0-9_]*(?: = \?| IS NULL))*\z/i',
+            $query
+        )
+            || substr_count($query, '?') !== count($inputarray)) {
+            throw new InvalidArgumentException('Unsupported prepared query.');
+        }
+        foreach ($inputarray as $value) {
+            if (!is_int($value) && (!is_string($value) || str_contains($value, "\0"))) {
+                throw new InvalidArgumentException('Unsupported prepared query parameter.');
+            }
+        }
+
+        $this->executeQuery($query, array_values($inputarray), true);
+        $value = $this->GetOne();
+        return is_int($value) || is_float($value) ? (string) $value : $value;
+    }
+
+    protected function _driver_execute_prepared($query, array $inputarray)
+    {
+        throw new LogicException('Native query parameters are not supported by this database driver.');
     }
 
     /**

@@ -250,7 +250,7 @@ class LMSConfigManager extends LMSManager implements LMSConfigManagerInterface
     {
         extract($params);
         if (isset($section) && isset($variable)) {
-            return $this->db->GetOne(
+            return $this->db->GetOnePrepared(
                 'SELECT id FROM uiconfig WHERE section = ? AND var = ? AND divisionid IS NULL AND userid IS NULL',
                 array($section, $variable)
             );
@@ -263,7 +263,7 @@ class LMSConfigManager extends LMSManager implements LMSConfigManagerInterface
     {
         extract($params);
         if (isset($section) && isset($variable) && isset($divisionid)) {
-            return $this->db->GetOne(
+            return $this->db->GetOnePrepared(
                 'SELECT id FROM uiconfig WHERE section = ? AND var = ? AND divisionid = ? AND userid IS NULL',
                 array($section, $variable, $divisionid)
             );
@@ -276,7 +276,7 @@ class LMSConfigManager extends LMSManager implements LMSConfigManagerInterface
     {
         extract($params);
         if (isset($section) && isset($variable) && isset($divisionid) && isset($userid)) {
-            return $this->db->GetOne(
+            return $this->db->GetOnePrepared(
                 'SELECT id FROM uiconfig WHERE section = ? AND var = ? AND divisionid = ? AND userid = ?',
                 array($section, $variable, $divisionid, $userid)
             );
@@ -289,7 +289,7 @@ class LMSConfigManager extends LMSManager implements LMSConfigManagerInterface
     {
         extract($params);
         if (isset($section) && isset($variable) && isset($userid)) {
-            return $this->db->GetOne(
+            return $this->db->GetOnePrepared(
                 'SELECT id FROM uiconfig WHERE section = ? AND var = ? AND userid = ? AND divisionid IS NULL',
                 array($section, $variable, $userid)
             );

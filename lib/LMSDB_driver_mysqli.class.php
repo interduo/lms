@@ -33,6 +33,7 @@
  */
 class LMSDB_driver_mysqli extends LMSDB_common implements LMSDBDriverInterface
 {
+    private $preparedError = null;
 
     /**
      * Constructs driver.
@@ -112,6 +113,9 @@ class LMSDB_driver_mysqli extends LMSDB_common implements LMSDBDriverInterface
      */
     public function _driver_geterror()
     {
+        if ($this->preparedError !== null) {
+            return $this->preparedError;
+        }
         if ($this->_dblink) {
             return mysqli_error($this->_dblink);
         } elseif ($this->_query) {
@@ -161,6 +165,7 @@ class LMSDB_driver_mysqli extends LMSDB_common implements LMSDBDriverInterface
      */
     public function _driver_execute($query)
     {
+        $this->preparedError = null;
         $this->_query = $query;
 
         $this->_result = @mysqli_query($this->_dblink, $query);
@@ -169,6 +174,38 @@ class LMSDB_driver_mysqli extends LMSDB_common implements LMSDBDriverInterface
         } else {
             $this->_error = true;
         }
+        return $this->_result;
+    }
+
+    protected function _driver_execute_prepared($query, array $inputarray)
+    {
+        $this->preparedError = null;
+        $this->_query = $query;
+        $this->_result = false;
+        $this->_error = true;
+
+        try {
+            $stmt = @mysqli_prepare($this->_dblink, $query);
+            if (!$stmt) {
+                return false;
+            }
+
+            try {
+                if (@mysqli_stmt_execute($stmt, $inputarray)) {
+                    $this->_result = @mysqli_stmt_get_result($stmt);
+                }
+                if (!$this->_result) {
+                    $this->preparedError = mysqli_stmt_error($stmt);
+                }
+            } finally {
+                mysqli_stmt_close($stmt);
+            }
+        } catch (mysqli_sql_exception $e) {
+            $this->preparedError = $e->getMessage();
+            return false;
+        }
+
+        $this->_error = !$this->_result;
         return $this->_result;
     }
 
