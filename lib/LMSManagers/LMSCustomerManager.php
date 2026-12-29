@@ -4271,6 +4271,11 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
             $where[] = 'c.dt <= ' . intval($params['dateto']);
         }
 
+        $where[] = '(NOT EXISTS (SELECT 1 FROM customercallassignments a WHERE a.customercallid = c.id)
+            OR EXISTS (SELECT 1 FROM customercallassignments a
+                JOIN customerview cv ON cv.id = a.customerid
+                WHERE a.customercallid = c.id))';
+
         if ($count) {
             return $this->db->GetOne(
                 'SELECT COUNT(*) FROM customercalls c '
@@ -4640,9 +4645,9 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
             'SELECT
                 COUNT(*)
             FROM customers c'
-            . (empty($userId) ? '' : ' JOIN userdivisions ud ON ud.divisionid = c.divisionid AND ud.userid = ' . $userId . ' LEFT JOIN excludedgroups e ON e.userid = ' . $userId . ' LEFT JOIN vcustomerassignments ca ON ca.customergroupid = e.customergroupid AND ca.customerid = c.id')
+            . (empty($userId) ? '' : ' JOIN userdivisions ud ON ud.divisionid = c.divisionid AND ud.userid = ' . $userId)
             . ' WHERE c.id = ?'
-            . (empty($userId) ? '' : ' AND e.id IS NULL'),
+            . (empty($userId) ? '' : ' AND NOT EXISTS (SELECT 1 FROM vcustomerassignments ca JOIN excludedgroups e ON e.customergroupid = ca.customergroupid WHERE ca.customerid = c.id AND e.userid = ' . $userId . ')'),
             [
                 $customerId,
             ]

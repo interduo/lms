@@ -2985,8 +2985,14 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
                         ));
 
                         if (!empty($password)) {
-                            $pdf_file_name = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'lms-document-attachment-' . uniqid('', true);
-                            file_put_contents($pdf_file_name, $contents);
+                            $pdf_file_name = tempnam(sys_get_temp_dir(), 'lms-document-attachment-');
+                            if ($pdf_file_name === false) {
+                                throw new \RuntimeException('Unable to create temporary PDF file!');
+                            }
+                            if (file_put_contents($pdf_file_name, $contents) !== strlen($contents)) {
+                                @unlink($pdf_file_name);
+                                throw new \RuntimeException('Unable to write temporary PDF file!');
+                            }
                             $protection_command = Utils::substituteShellPlaceholders(
                                 $document_protection_command,
                                 array(
@@ -3486,11 +3492,13 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
                         }
 
                         $zip_temp_filename = tempnam(sys_get_temp_dir(), 'lms-documentsend-');
-                        @unlink($zip_temp_filename);
+                        if ($zip_temp_filename === false) {
+                            die('Error: cannot create temporary ZipArchive!');
+                        }
 
                         $zip = new ZipArchive;
-                        $zip->open($zip_temp_filename, ZipArchive::CREATE);
-                        if (empty($zip)) {
+                        if ($zip->open($zip_temp_filename, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                            @unlink($zip_temp_filename);
                             die('Error: cannot create temporary ZipArchive: \'' . $zip_temp_filename . '\'!');
                         }
 
