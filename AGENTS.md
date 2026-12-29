@@ -9,6 +9,14 @@
 - **Przegląd** kończy się raportem. Nie zmieniaj kodu, nie twórz commitów ani PR.
 - Zacznij od `git status --short --branch` i `git remote -v`. Zachowaj cudze zmiany. Pracuj na gałęzi zadania.
 
+## Kontrola konfliktów w PR
+
+- Przed rozpoczęciem pracy, otwarciem PR i każdym wysłaniem zmian pobierz aktualną bazę z repozytorium docelowego (`git fetch`). Z niej utwórz nową gałąź zadania. Dla istniejącego PR sprawdź jego faktyczną bazę i pobierz też gałąź źródłową.
+- Przed synchronizacją sprawdź `git status --short --branch` i porównaj lokalne commity ze zdalnymi. Chroń lokalne i cudze zmiany, w tym nieśledzone pliki. Przy niezatwierdzonych zmianach pracuj w osobnym `git worktree` lub uzgodnij ich zabezpieczenie z użytkownikiem.
+- Przed utworzeniem lub aktualizacją PR sprawdź możliwość scalenia z pobraną bazą (np. `git merge-tree --write-tree <baza> HEAD`). Jeśli gałąź zadania nie zawiera aktualnej bazy, wykonaj rebase na tę bazę lub scal ją z gałęzią zadania, gdy trzeba zachować historię. Rozwiąż konflikty, zachowując intencje obu stron. W razie wątpliwości wstrzymaj publikację i opisz problem.
+- Po synchronizacji ponownie sprawdź możliwość scalenia, przejrzyj diff i uruchom odpowiednie testy. Po rebase opublikowanej gałęzi używaj wyłącznie `--force-with-lease` z oczekiwanym SHA po sprawdzeniu zdalnych zmian. Nie wymuszaj zapisu na współdzielonej gałęzi.
+- Po otwarciu PR i po każdej jego aktualizacji sprawdź na GitHubie bazę, SHA gałęzi źródłowej i `mergeable`. Jeśli GitHub jeszcze oblicza wynik, ponów kontrolę. Przy konflikcie powtórz synchronizację i weryfikację. Nie zgłaszaj gotowości PR bez potwierdzenia braku konfliktów.
+
 ## Minimalny diff
 
 - Zmieniaj wyłącznie kod potrzebny do realizacji zadania. Nie porządkuj przy okazji formatowania, importów, nazw ani zależności. Nie edytuj `vendor/` ani wygenerowanych plików.
