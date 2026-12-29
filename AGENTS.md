@@ -12,6 +12,7 @@
 ## Minimalny diff
 
 - Zmieniaj wyłącznie kod potrzebny do realizacji zadania. Nie porządkuj przy okazji formatowania, importów, nazw ani zależności. Nie edytuj `vendor/` ani wygenerowanych plików.
+- Nie przekazuj w wywołaniach funkcji wartości domyślnych parametrów.
 - W PHP twórz tablice przez `[]` zamiast `array()`. Nie konwertuj niepowiązanych fragmentów. Zachowaj zgodność z PHP 8.1+ i wymaganiami `composer.json`.
 - **Nowe testy uruchamiaj poza repozytorium.** Istniejące pliki testowe pozostaw bez zmian. Nowe scenariusze, dane i skrypty weryfikacyjne twórz w katalogu tymczasowym poza drzewem Git. Nie umieszczaj ich w żadnym commicie.
 
