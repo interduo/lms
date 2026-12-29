@@ -12,6 +12,7 @@
 ## Minimalny diff
 
 - Zmieniaj wyłącznie kod potrzebny do realizacji zadania. Nie porządkuj przy okazji formatowania, importów, nazw ani zależności. Nie edytuj `vendor/` ani wygenerowanych plików.
+- Usuwaj z wprowadzanych zmian wszelkie sztywne odniesienia do konkretnego wdrożenia, np. nazwy własne, adresy, ścieżki i identyfikatory. Korzystaj z konfiguracji lub istniejących stałych, a w komunikatach stosuj neutralne nazwy funkcji. Sprawdzaj też tłumaczenia, logi, przykłady i dokumentację.
 - Nie przekazuj w wywołaniach funkcji wartości domyślnych parametrów.
 - W PHP twórz tablice przez `[]` zamiast `array()`. Nie konwertuj niepowiązanych fragmentów. Zachowaj zgodność z PHP 8.1+ i wymaganiami `composer.json`.
 - **Nowe testy uruchamiaj poza repozytorium.** Istniejące pliki testowe pozostaw bez zmian. Nowe scenariusze, dane i skrypty weryfikacyjne twórz w katalogu tymczasowym poza drzewem Git. Nie umieszczaj ich w żadnym commicie.
@@ -29,7 +30,7 @@
 ## Tłumaczenia i panel abonenta
 
 - Nowe komunikaty zapisuj po angielsku w `trans()` (również `{trans(...)}` w Smarty), a polskie tłumaczenia dodawaj do `lib/locale/pl_PL/strings.php` (np. `$_LANG['New message'] = 'Nowa wiadomość';`). Najpierw wyszukaj istniejący klucz i użyj go ponownie. Zachowuj znaczniki podstawień, np. `$a`, oraz interpunkcję w całej tłumaczonej frazie. Nie sklejaj tłumaczeń z oddzielnych fragmentów.
-- eBOK (`userpanel/`) ma własną klasę sesji w `userpanel/lib/Session.class.php`, punkt wejścia `userpanel/index.php`, tłumaczenia `userpanel/lib/locale/pl_PL/strings.php` i tłumaczenia modułów w `userpanel/modules/<moduł>/locale/pl_PL/strings.php`. Sprawdź wspólne szablony `userpanel/templates/`, szablony modułów oraz nadpisania w `userpanel/style/bclean/templates/` i `userpanel/modules/<moduł>/style/bclean/templates/`. Zmiany zachowania i wyglądu weryfikuj w obu motywach (`default`, `bclean`), nie zakładaj tożsamości sesji z panelem administracyjnym.
+- Panel abonenta (`userpanel/`) ma własną klasę sesji w `userpanel/lib/Session.class.php`, punkt wejścia `userpanel/index.php`, tłumaczenia `userpanel/lib/locale/pl_PL/strings.php` i tłumaczenia modułów w `userpanel/modules/<moduł>/locale/pl_PL/strings.php`. Sprawdź wspólne szablony `userpanel/templates/`, szablony modułów oraz nadpisania w `userpanel/style/bclean/templates/` i `userpanel/modules/<moduł>/style/bclean/templates/`. Zmiany zachowania i wyglądu weryfikuj w obu motywach (`default`, `bclean`), nie zakładaj tożsamości sesji z panelem administracyjnym.
 
 ## SQL i schemat bazy
 
