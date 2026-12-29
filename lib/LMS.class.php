@@ -2549,6 +2549,11 @@ class LMS
         return $manager->GetLastMessage($ticketid);
     }
 
+    public function replaceCustomerTicketUrl($text, $ticketId, $append = false, $html = false, $allowPreview = true)
+    {
+        return LMSTicketPreview::replaceUrl($this->DB, $text, $ticketId, $append, $html, $allowPreview);
+    }
+
     public function ReplaceNotificationSymbols($text, array $params)
     {
         $manager = $this->getHelpdeskManager();
@@ -3240,10 +3245,10 @@ class LMS
             $this->mail_object->XMailer = self::SOFTWARE_NAME . '-' . self::SOFTWARE_VERSION;
             if (!$hide_sensitive_headers) {
                 if (!empty($_SERVER['REMOTE_ADDR'])) {
-                    $this->mail_object->addCustomHeader('X-Remote-IP: '.$_SERVER['REMOTE_ADDR']);
+                    $this->mail_object->addCustomHeader('X-Remote-IP: ' . $_SERVER['REMOTE_ADDR']);
                 }
                 if (isset($_SERVER['HTTP_USER_AGENT'])) {
-                    $this->mail_object->addCustomHeader('X-HTTP-User-Agent: '.$_SERVER['HTTP_USER_AGENT']);
+                    $this->mail_object->addCustomHeader('X-HTTP-User-Agent: ' . $_SERVER['HTTP_USER_AGENT']);
                 }
             }
 
@@ -5297,6 +5302,21 @@ class LMS
     {
         $manager = $this->getFileManager();
         return $manager->UpdateFileContainer($params);
+    }
+
+    public function ReleaseAttachmentLocks(array $md5sums)
+    {
+        $this->getFileManager()->ReleaseAttachmentLocks($md5sums);
+    }
+
+    public function ScheduleAttachmentCleanup($md5sum, bool $document = false)
+    {
+        $this->getFileManager()->ScheduleAttachmentCleanup($md5sum, $document);
+    }
+
+    public function DeleteFileFromContainer($containerId, $fileId)
+    {
+        return $this->getFileManager()->DeleteFileFromContainer($containerId, $fileId);
     }
 
     public function DeleteFileContainer($id)

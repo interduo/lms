@@ -247,6 +247,18 @@ class Session
         return true;
     }
 
+    public function getPostToken()
+    {
+        return $this->SID ? hash_hmac('sha256', 'lms-csrf', $this->SID) : null;
+    }
+
+    public function validatePostToken()
+    {
+        $token = $this->getPostToken();
+        return ($_SERVER['REQUEST_METHOD'] ?? null) === 'POST' && is_string($token) && is_string($_POST['csrf_token'] ?? null)
+            && hash_equals($token, $_POST['csrf_token']);
+    }
+
     public function save($variable, $content, $tab = false)
     {
         if ($variable == 'backto') {
@@ -504,7 +516,11 @@ class Session
         static $session_variables = array('session_id' => true, 'session_login' => true,
             'session_target_login' => true, 'session_logname' => true, 'session_logrname' => true,
             'session_last' => true,
-            'session_lastip' => true, 'session_smsauthenticated' => true, 'backto' => true,
+            'session_lastip' => true,
+            'session_smsauthenticated' => true,
+            'session_smspassword' => true,
+            'session_retries' => true,
+            'backto' => true,
             'history' => true, 'lastmodule' => true, 'session_passwdrequiredchange' => true,
             'session_authcoderequired' => true, 'session_twofactorauthrequiredchange' => true,
             'session_twofactorauthrequirechange' => true,
@@ -811,7 +827,7 @@ class Session
     public function redirect($location)
     {
         $this->close();
-        header('Location: '.$location);
+        header('Location: ' . $location);
         die;
     }
 

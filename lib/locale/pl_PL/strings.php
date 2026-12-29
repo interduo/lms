@@ -140,6 +140,7 @@ $_LANG['Net price:'] = 'Cena netto:';
 $_LANG['Gross price:'] = 'Cena brutto:';
 
 $_LANG['comma separated emails'] = 'adresy e-mail oddzielone przecinkami';
+$_LANG['secret'] = 'wartość poufna';
 
 $_LANG['related documents'] = 'powiązane dokumenty';
 $_LANG['Are you sure, you want to also remove related documents?'] = 'Czy jesteś pewien, że chcesz usunąć również powiązane dokumenty?';
@@ -5286,6 +5287,12 @@ $_LANG['Creator:'] = 'Twórca:';
 $_LANG['Download file container as zip archive'] = 'Pobierz kontener plikowy jako archiwum zip';
 $_LANG['Download as zip archive'] = 'Pobierz jako archiwum zip';
 $_LANG['Delete file container'] = 'Usuń kontener plikowy';
+$_LANG['Delete file'] = 'Usuń plik';
+$_LANG['Delete file \'$a\' from this container?'] = 'Czy usunąć plik „$a” z tego kontenera?';
+$_LANG['Delete the last file \'$a\' and its container?'] = 'Czy usunąć ostatni plik „$a” wraz z kontenerem?';
+$_LANG['Cannot delete file!'] = 'Nie można usunąć pliku!';
+$_LANG['Cannot lock attachment files!'] = 'Nie można zablokować plików załączników!';
+$_LANG['Cannot save file container!'] = 'Nie można zapisać kontenera plików!';
 $_LANG['Show file list'] = 'Pokaż listę plików';
 $_LANG['Are you sure you want to delete this file container?'] = 'Jesteś pewien, że chcesz usunąć ten kontener plikowy?';
 $_LANG['Attachments ($a):'] = 'Załączniki ($a):';
@@ -5945,6 +5952,12 @@ $_LANG['Karma is changed too often!'] = 'Zbyt częsta zmiana karmy!';
 $_LANG['Negative value means customers with karma less or equal than specified, but positive means greater or equal then specified'] = 'Wartość ujemna oznacz wyszukiwanie klientów z karmą mniejszą lub równą od podanej, zaś dodatnia większą lub równą od podanej';
 
 $_LANG['Customer notifications'] = 'Powiadomienia klienta';
+$_LANG['Ticket URL in userpanel'] = 'Adres URL zgłoszenia w eBOK';
+$_LANG['Ticket preview'] = 'Podgląd zgłoszenia';
+$_LANG['Ticket preview link is invalid or has expired.'] = 'Link do zgłoszenia jest nieprawidłowy lub wygasł.';
+$_LANG['Read-only preview. Log in to reply.'] = 'Tryb podglądu. Zaloguj się, aby odpowiedzieć.';
+$_LANG['Request No. $a'] = 'Zgłoszenie nr $a';
+$_LANG['Support'] = 'Obsługa';
 $_LANG['New ticket customer notification subject'] = 'Temat powiadomienia klienta o nowym zgłoszeniu';
 $_LANG['New ticket customer notification body'] = 'Treść powiadomienia klienta o nowym zgłoszeniu';
 $_LANG['New message customer notification subject'] = 'Temat powiadomienia klienta o nowej wiadomości';
