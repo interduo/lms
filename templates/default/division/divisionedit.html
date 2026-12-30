@@ -1,5 +1,6 @@
 {extends file="layout.html"}
 {block name=title}LMS: {$layout.pagetitle|striphtml}{/block}
+{block name=pagetitle}<h1>{$layout.pagetitle|escape}</h1>{/block}
 {block name=module_content}
 <!--// $Id$ //-->
 
@@ -11,7 +12,6 @@
 
 </style>
 
-<H1>{$layout.pagetitle|escape}</H1>
 <script src="js/location_box.js"></script>
 <script src="js/location_box_expandable.js"></script>
 

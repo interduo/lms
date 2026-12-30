@@ -1,5 +1,6 @@
 {extends file="layout.html"}
 {block name=title}LMS: {$layout.pagetitle|striphtml}{/block}
+{block name=pagetitle}{/block}
 {block name=module_content}
 {$privacy_status_change_warning = ConfigHelper::checkConfig('timetable.privacy_status_change_warning')}
 {$hide_disabled_users = ConfigHelper::checkConfig('timetable.hide_disabled_users', ConfigHelper::checkConfig('phpui.timetable_hide_disabled_users'))}
