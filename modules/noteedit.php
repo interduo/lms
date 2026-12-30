@@ -1,27 +1,10 @@
 <?php
 
 /*
- * LMS version 1.11-git
+ *  Copyright (C) LMS Developers
  *
- *  (C) Copyright 2001-2021 LMS Developers
- *
- *  Please, see the doc/AUTHORS for more information about authors!
- *
- *  This program is free software; you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License Version 2 as
- *  published by the Free Software Foundation.
- *
- *  This program is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with this program; if not, write to the Free Software
- *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,
- *  USA.
- *
- *  $Id$
+ *  SPDX-License-Identifier: GPL-2.0-only
+ *  See LICENSE.md and COPYRIGHTS.md.
  */
 
 //$taxeslist = $LMS->GetTaxes();
@@ -57,6 +40,7 @@ if (isset($_GET['id']) && $action=='edit') {
     $note['oldnumber'] = $note['number'];
     $note['oldnumberplanid'] = empty($note['numberplanid']) ? 0 : $note['numberplanid'];
     $note['oldcustomerid'] = $note['customerid'];
+    $note['oldpaytype'] = $note['paytype'];
 
     $SESSION->save('notecustomer', $LMS->GetCustomer($note['customerid'], true));
     $SESSION->save('note', $note);
@@ -107,6 +91,7 @@ switch ($action) {
         $oldnumber = $note['oldnumber'];
         $oldnumberplanid = $note['oldnumberplanid'];
         $oldcustomerid = $note['oldcustomerid'];
+        $oldPayType = $note['oldpaytype'];
 
         unset($note);
         unset($customer);
@@ -123,6 +108,7 @@ switch ($action) {
         $note['oldnumber'] = $oldnumber;
         $note['oldnumberplanid'] = $oldnumberplanid;
         $note['oldcustomerid'] = $oldcustomerid;
+        $note['oldpaytype'] = $oldPayType;
 
         $note['paytime'] = sprintf('%d', $note['paytime']);
 

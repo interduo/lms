@@ -1,27 +1,10 @@
 <?php
 
 /**
- * LMS version 1.11-git
+ *  Copyright (C) LMS Developers
  *
- *  (C) Copyright 2001-2022 LMS Developers
- *
- *  Please, see the doc/AUTHORS for more information about authors!
- *
- *  This program is free software; you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License Version 2 as
- *  published by the Free Software Foundation.
- *
- *  This program is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with this program; if not, write to the Free Software
- *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,
- *  USA.
- *
- *  $Id$
+ *  SPDX-License-Identifier: GPL-2.0-only
+ *  See LICENSE.md and COPYRIGHTS.md.
  */
 
 class LMSSmartyPlugins
@@ -1180,17 +1163,35 @@ class LMSSmartyPlugins
     {
         static $paytypes = array();
 
-        if (empty($paytypes)) {
-            $paytypes = Localisation::arraySort(Utils::array_column($GLOBALS['PAYTYPES'], 'label'));
-        }
-
         $elemname = $params['elemname'];
         $id = !empty($params['id']) ? $params['id'] : null;
         $selected = !empty($params['selected']) ? $params['selected'] : 0;
+        $supported = !empty($params['supported']) ? $params['supported'] : 0;
         $default = !empty($params['default']) ? $params['default'] : 0;
         $tip = $params['tip'] ?? trans('Select payment type');
         $trigger = $params['trigger'] ?? 'paytype';
         $form = $params['form'] ?? null;
+
+        if (empty($paytypes)) {
+            $supportedPayTypes = ConfigHelper::getConfig('finances.supported_paytypes', '', true);
+            if (!empty($supportedPayTypes)) {
+                $supportedPayTypes = array_flip(preg_split('/(\r?\n|\s*[;,]\s*|\s+)/', $supportedPayTypes, 0, PREG_SPLIT_NO_EMPTY));
+                if (!empty($supportedPayTypes)) {
+                    $GLOBALS['PAYTYPES'] = array_filter(
+                        $GLOBALS['PAYTYPES'],
+                        function ($payType, $payTypeId) use ($supportedPayTypes, $selected, $supported) {
+                            return isset($payType['alias'], $supportedPayTypes[$payType['alias']])
+                                || isset($supportedPayTypes[$payType['label']])
+                                || $selected == $payTypeId
+                                || $supported == $payTypeId;
+                        },
+                        ARRAY_FILTER_USE_BOTH
+                    );
+                    $template->assign('_PAYTYPES', $GLOBALS['PAYTYPES']);
+                }
+            }
+            $paytypes = Localisation::arraySort(Utils::array_column($GLOBALS['PAYTYPES'], 'label'));
+        }
 
         $options = '';
         foreach ($paytypes as $key => $item) {

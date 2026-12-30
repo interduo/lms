@@ -1,27 +1,10 @@
 <?php
 
 /*
- * LMS version 1.11-git
+ *  Copyright (C) LMS Developers
  *
- *  (C) Copyright 2001-2021 LMS Developers
- *
- *  Please, see the doc/AUTHORS for more information about authors!
- *
- *  This program is free software; you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License Version 2 as
- *  published by the Free Software Foundation.
- *
- *  This program is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with this program; if not, write to the Free Software
- *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,
- *  USA.
- *
- *  $Id$
+ *  SPDX-License-Identifier: GPL-2.0-only
+ *  See LICENSE.md and COPYRIGHTS.md.
  */
 
 include(MODULES_DIR . DIRECTORY_SEPARATOR . 'invoiceajax.inc.php');
@@ -109,6 +92,7 @@ if (isset($_GET['id']) && $action == 'edit') {
     $cnote['oldnumber'] = $cnote['number'];
     $cnote['oldnumberplanid'] = $cnote['numberplanid'];
     $cnote['oldcustomerid'] = $cnote['customerid'];
+    $cnote['oldpaytype'] = $cnote['paytype'];
     $cnote['oldflags'] = $cnote['flags'];
     $cnote['oldcurrency'] = $cnote['currency'];
     $cnote['oldcurrencyvalue'] = $cnote['currencyvalue'];
@@ -182,6 +166,7 @@ switch ($action) {
         $oldnumber = $cnote['oldnumber'];
         $oldnumberplanid = $cnote['oldnumberplanid'];
         $oldcustomerid = $cnote['oldcustomerid'];
+        $oldPayType = $cnote['oldpaytype'];
         $oldflags = $cnote['oldflags'];
         $oldcurrency = $cnote['oldcurrency'];
         $oldcurrencyvalue = $cnote['oldcurrencyvalue'];
@@ -215,6 +200,7 @@ switch ($action) {
         $cnote['oldnumberplanid'] = $oldnumberplanid;
         $cnote['oldcustomerid'] = $oldcustomerid;
         $cnote['customerid'] = $oldcnote['customerid'];
+        $cnote['oldpaytype'] = $oldPayType;
         $cnote['oldflags'] = $oldflags;
         $cnote['oldcurrency'] = $oldcurrency;
         $cnote['oldcurrencyvalue'] = $oldcurrencyvalue;

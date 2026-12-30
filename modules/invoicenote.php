@@ -1,27 +1,10 @@
 <?php
 
 /*
- * LMS version 1.11-git
+ *  Copyright (C) LMS Developers
  *
- *  (C) Copyright 2001-2022 LMS Developers
- *
- *  Please, see the doc/AUTHORS for more information about authors!
- *
- *  This program is free software; you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License Version 2 as
- *  published by the Free Software Foundation.
- *
- *  This program is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with this program; if not, write to the Free Software
- *  Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307,
- *  USA.
- *
- *  $Id$
+ *  SPDX-License-Identifier: GPL-2.0-only
+ *  See LICENSE.md and COPYRIGHTS.md.
  */
 
 include(MODULES_DIR . DIRECTORY_SEPARATOR . 'invoiceajax.inc.php');
@@ -106,7 +89,7 @@ if (isset($_GET['id']) && $action == 'init') {
     }
     $cnote['customerid'] = $invoice['customerid'];
     $cnote['reason'] = '';
-    $cnote['paytype'] = $invoice['paytype'];
+    $cnote['paytype'] = $cnote['oldpaytype'] = $invoice['paytype'];
     $cnote['splitpayment'] = $invoice['splitpayment'];
     $cnote['flags'] = array(
         DOC_FLAG_RECEIPT => empty($invoice['flags'][DOC_FLAG_RECEIPT]) ? 0 : 1,
@@ -217,6 +200,7 @@ switch ($action) {
         break;
 
     case 'setheader':
+        $oldPayType = $cnote['oldpaytype'];
         $oldcurrency = $cnote['oldcurrency'];
         $oldcurrencyvalue = $cnote['oldcurrencyvalue'];
         $oldHeader = $cnote['oldheader'];
@@ -306,6 +290,7 @@ switch ($action) {
             $error['reason'] = trans('Maximum reason length is 255 characters!');
         }
 
+        $cnote['oldpaytype'] = $oldPayType;
         $cnote['currency'] = $oldcurrency;
         $cnote['oldcurrency'] = $oldcurrency;
         $cnote['oldcurrencyvalue'] = $oldcurrencyvalue;
