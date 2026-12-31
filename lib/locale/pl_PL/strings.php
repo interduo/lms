@@ -1966,6 +1966,7 @@ $_LANG['Purchase date:'] = 'Data zakupu:';
 $_LANG['Purchase date'] = 'Data zakupu';
 $_LANG['Purchase date cannot be empty when guarantee period is set!'] = 'Data zakupu nie może być pusta w przypadku gdy ustawiony jest okres ważności gwarancji!';
 $_LANG['Purchaser:'] = 'Nabywca:';
+$_LANG['Purchaser (additional):'] = 'Nabywca (dodatkowy):';
 $_LANG['Put in order'] = 'Uporządkuj';
 $_LANG['Qualification operator:'] = 'Operator warunkowy';
 $_LANG['Qualification operator'] = 'Operator warunkowy';
@@ -6367,6 +6368,7 @@ $_LANG['<!uke-income>Budgetary unit services'] = 'Usługi świadczone dla jednos
 $_LANG['<!uke-income>Budgetary unit income'] = 'Przychód z jednostek budżetowych';
 $_LANG['<!link>Budgetary unit links'] = 'Łącza jednostek budżetowych';
 
+$_LANG['Location address'] = 'Adres lokalizacji';
 $_LANG['Location address is not selected'] = 'Nie wybrano adresu lokalizacji';
 
 $_LANG['2.5 Gbit/s'] = '2,5 Gbit/s';
@@ -6388,6 +6390,7 @@ $_LANG['<!ksef>Local Government Unit (role 8)'] = 'jednostka samorządu terytori
 $_LANG['<!ksef>VAT group (role 10)'] = 'grupa VAT (rola 10)';
 $_LANG['<!ksef>other (role 2)'] = 'inny (rola 2)';
 $_LANG['<!ksef>employee (role 11)'] = 'pracownik (rola 11)';
+$_LANG['<!ksef>additional buyer (role 4)'] = 'dodatkowy nabywca (rola 4)';
 
 $_LANG['<!ksef>Document type/number'] = 'Typ/numer dokumentu';
 $_LANG['KSeF number'] = 'Numer KSeF';
