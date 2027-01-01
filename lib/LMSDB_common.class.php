@@ -66,6 +66,10 @@ abstract class LMSDB_common implements LMSDBInterface
 
     protected $locks;
 
+    private $transactionActive = false;
+
+    private $commitCallbacks = [];
+
     public function __construct()
     {
         $this->locks = [
@@ -406,8 +410,16 @@ abstract class LMSDB_common implements LMSDBInterface
     public function BeginTrans()
     {
         $result = $this->_driver_begintrans();
+        if ($result !== false) {
+            $this->transactionActive = true;
+        }
 
         return $result;
+    }
+
+    public function InTransaction(): bool
+    {
+        return $this->transactionActive;
     }
 
     /**
@@ -419,7 +431,18 @@ abstract class LMSDB_common implements LMSDBInterface
     {
         $result = $this->_driver_committrans();
 
-        return $result;
+        return $this->finishTransaction($result, true);
+    }
+
+    public function AfterCommit(callable $callback, ?string $key = null)
+    {
+        if (!$this->InTransaction()) {
+            $callback();
+        } elseif ($key === null) {
+            $this->commitCallbacks[] = $callback;
+        } else {
+            $this->commitCallbacks[$key] = $callback;
+        }
     }
 
     /**
@@ -430,6 +453,22 @@ abstract class LMSDB_common implements LMSDBInterface
     public function RollbackTrans()
     {
         $result = $this->_driver_rollbacktrans();
+
+        return $this->finishTransaction($result, false);
+    }
+
+    private function finishTransaction($result, bool $committed)
+    {
+        $callbacks = $this->commitCallbacks;
+        $this->commitCallbacks = [];
+        if ($result !== false) {
+            $this->transactionActive = false;
+            if ($committed) {
+                foreach ($callbacks as $callback) {
+                    $callback();
+                }
+            }
+        }
 
         return $result;
     }

@@ -61,7 +61,11 @@ interface LMSDBInterface
 
     public function BeginTrans();
 
+    public function InTransaction(): bool;
+
     public function CommitTrans();
+
+    public function AfterCommit(callable $callback, ?string $key = null);
 
     public function RollbackTrans();
 
