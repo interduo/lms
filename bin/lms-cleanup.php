@@ -120,7 +120,10 @@ if (isset($resources['finances'])) {
         $balances = Utils::array_column($balances, 'balance', 'customerid');
     }
 
-    $DB->BeginTrans();
+    if ($DB->BeginTrans() === false) {
+        die(trans('Database errors occurred!'));
+    }
+    $attachmentCleanup = [];
 
     if (!$quiet) {
         echo 'Creating starting balance records... ';
@@ -158,7 +161,7 @@ if (isset($resources['finances'])) {
         }
         foreach ($documents as $document) {
             if (!empty($document['archived'])) {
-                $LMS->DeleteArchiveTradeDocument($document['id']);
+                $LMS->DeleteArchiveTradeDocument($document['id'], $attachmentCleanup);
             }
         }
 
@@ -221,8 +224,10 @@ if (isset($resources['finances'])) {
 
     if ($test) {
         $DB->RollbackTrans();
+    } elseif ($DB->CommitTrans() !== false) {
+        $LMS->CleanupAttachments($attachmentCleanup);
     } else {
-        $DB->CommitTrans();
+        $DB->RollbackTrans();
     }
 }
 
@@ -262,7 +267,10 @@ if (isset($resources['customers'])) {
         )
     );
 
-    $DB->BeginTrans();
+    if ($DB->BeginTrans() === false) {
+        die(trans('Database errors occurred!'));
+    }
+    $attachmentCleanup = [];
 
     if (!$quiet) {
         echo 'Permanently deleting customer(s)... ';
@@ -271,7 +279,7 @@ if (isset($resources['customers'])) {
     $count = 0;
     if (!empty($customers)) {
         foreach ($customers as $customer) {
-            $result = $LMS->deleteCustomerPermanent($customer['id'], false);
+            $result = $LMS->deleteCustomerPermanent($customer['id'], false, $attachmentCleanup);
             if (!empty($result)) {
                 $count++;
             }
@@ -284,8 +292,10 @@ if (isset($resources['customers'])) {
 
     if ($test) {
         $DB->RollbackTrans();
+    } elseif ($DB->CommitTrans() !== false) {
+        $LMS->CleanupAttachments($attachmentCleanup);
     } else {
-        $DB->CommitTrans();
+        $DB->RollbackTrans();
     }
 }
 

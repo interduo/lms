@@ -533,10 +533,10 @@ class LMS
         return $manager->DeleteCustomer($id);
     }
 
-    public function DeleteCustomerPermanent($id, $transaction = true)
+    public function DeleteCustomerPermanent($id, $transaction = true, ?array &$attachmentCleanup = null)
     {
         $manager = $this->getCustomerManager();
-        return $manager->deleteCustomerPermanent($id, $transaction);
+        return $manager->deleteCustomerPermanent($id, $transaction, $attachmentCleanup);
     }
 
     public function restoreCustomer($id)
@@ -1560,10 +1560,10 @@ class LMS
         return $manager->GetTradeDocumentArchiveStats($ids);
     }
 
-    public function DeleteArchiveTradeDocument($id)
+    public function DeleteArchiveTradeDocument($id, ?array &$attachmentCleanup = null)
     {
         $manager = $this->getFinanceManager();
-        return $manager->DeleteArchiveTradeDocument($id);
+        return $manager->DeleteArchiveTradeDocument($id, $attachmentCleanup);
     }
 
     public function ArchiveTradeDocument($id)
@@ -2281,10 +2281,10 @@ class LMS
         return $manager->NetNodeExists($id);
     }
 
-    public function NetNodeDelete($id)
+    public function NetNodeDelete($id, ?array &$attachmentCleanup = null)
     {
         $manager = $this->getNetNodeManager();
-        return $manager->NetNodeDelete($id);
+        return $manager->NetNodeDelete($id, $attachmentCleanup);
     }
 
     public function NetNodeUpdate($netnodedata)
@@ -3873,16 +3873,16 @@ class LMS
         return $manager->SendDocuments($docs, $type, $params, $transaction);
     }
 
-    public function deleteDocumentAttachments($docid, array $attachmentIds = [])
+    public function deleteDocumentAttachments($docid, array $attachmentIds = [], ?array &$attachmentCleanup = null)
     {
         $manager = $this->getDocumentManager();
-        return $manager->deleteDocumentAttachments($docid, $attachmentIds);
+        return $manager->deleteDocumentAttachments($docid, $attachmentIds, $attachmentCleanup);
     }
 
-    public function DeleteDocument($docid, array $attachmentIds = [])
+    public function DeleteDocument($docid, array $attachmentIds = [], ?array &$attachmentCleanup = null)
     {
         $manager = $this->getDocumentManager();
-        return $manager->DeleteDocument($docid, $attachmentIds);
+        return $manager->DeleteDocument($docid, $attachmentIds, $attachmentCleanup);
     }
 
     public function CopyDocumentPermissions($src_userid, $dst_userid)
@@ -5302,6 +5302,11 @@ class LMS
         $this->getFileManager()->ScheduleAttachmentCleanup($md5sum, $document);
     }
 
+    public function CleanupAttachments(array $attachments): void
+    {
+        $this->getFileManager()->CleanupAttachments($attachments);
+    }
+
     public function DeleteFileFromContainer($containerId, $fileId)
     {
         return $this->getFileManager()->DeleteFileFromContainer($containerId, $fileId);
@@ -5313,10 +5318,10 @@ class LMS
         return $manager->DeleteFileContainer($id);
     }
 
-    public function DeleteFileContainers($type, $resourceid)
+    public function DeleteFileContainers($type, $resourceid, ?array &$attachmentCleanup = null)
     {
         $manager = $this->getFileManager();
-        return $manager->DeleteFileContainers($type, $resourceid);
+        return $manager->DeleteFileContainers($type, $resourceid, $attachmentCleanup);
     }
 
     public function FileExists($md5sum)

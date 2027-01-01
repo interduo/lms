@@ -617,7 +617,9 @@ switch ($action) {
             die('Fatal error: couldn\'t get quote for ' . htmlspecialchars($invoice['currency']) . ' currency!<br>');
         }
 
-        $DB->BeginTrans();
+        if ($DB->BeginTrans() === false) {
+            die(trans('Database errors occurred!'));
+        }
 
 /*
         $tables = array('documents', 'cash', 'invoicecontents', 'numberplans', 'divisions', 'vdivisions',
@@ -730,11 +732,12 @@ switch ($action) {
             $DB->Execute('DELETE FROM cash WHERE id IN (' . implode(',', $ids) . ')');
         }
 
+        $attachmentCleanup = [];
         if (!empty($invoice['proformaid'])) {
             if (!empty($invoice['preserve-proforma'])) {
                 $LMS->PreserveProforma($invoice['proformaid']);
             } else {
-                $LMS->DeleteArchiveTradeDocument($invoice['proformaid']);
+                $LMS->DeleteArchiveTradeDocument($invoice['proformaid'], $attachmentCleanup);
                 $LMS->InvoiceDelete($invoice['proformaid']);
             }
         }
@@ -743,7 +746,11 @@ switch ($action) {
 
         $DB->UnLockByHandle(LOCK_INVOICE_NUMBER);
 
-        $DB->CommitTrans();
+        if ($DB->CommitTrans() !== false) {
+            $LMS->CleanupAttachments($attachmentCleanup);
+        } else {
+            $DB->RollbackTrans();
+        }
 
         $SESSION->remove('invoicecontents', true);
         $SESSION->remove('invoicecustomer', true);

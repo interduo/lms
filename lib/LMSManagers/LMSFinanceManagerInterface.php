@@ -41,7 +41,7 @@ interface LMSFinanceManagerInterface
 
     public function GetTradeDocumentArchiveStats($ids);
 
-    public function DeleteArchiveTradeDocument($id);
+    public function DeleteArchiveTradeDocument($id, ?array &$attachmentCleanup = null);
 
     public function ArchiveTradeDocument($doc);
 

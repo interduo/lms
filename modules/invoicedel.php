@@ -47,16 +47,23 @@ foreach ($ids as $id) {
         $refdocs = null;
     }
 
-    $DB->BeginTrans();
+    if ($DB->BeginTrans() === false) {
+        die(trans('Database errors occurred!'));
+    }
+    $attachmentCleanup = [];
 
     $LMS->InvoiceDelete($id);
     if (!empty($refdocs)) {
         foreach ($refdocs as $refdoc) {
-            $LMS->DeleteDocument($refdoc['docid']);
+            $LMS->DeleteDocument($refdoc['docid'], [], $attachmentCleanup);
         }
     }
 
-    $DB->CommitTrans();
+    if ($DB->CommitTrans() !== false) {
+        $LMS->CleanupAttachments($attachmentCleanup);
+    } else {
+        $DB->RollbackTrans();
+    }
 }
 
 $SESSION->redirect($_SERVER['HTTP_REFERER']);

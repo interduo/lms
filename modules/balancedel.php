@@ -99,7 +99,10 @@ $invoiceTypes = array(DOC_INVOICE, DOC_INVOICE_PRO, DOC_CNOTE);
 
 $balanceTypes = array_merge($invoiceTypes, array(DOC_RECEIPT, DOC_DNOTE));
 
-$DB->BeginTrans();
+if ($DB->BeginTrans() === false) {
+    die(trans('Database errors occurred!'));
+}
+$attachmentCleanup = [];
 
 sort($ids);
 
@@ -125,7 +128,7 @@ if (!empty($ids)) {
 
     if (!empty($refdocs)) {
         foreach ($refdocs as $refdoc) {
-            $LMS->DeleteDocument($refdoc['docid']);
+            $LMS->DeleteDocument($refdoc['docid'], [], $attachmentCleanup);
         }
     }
 }
@@ -150,7 +153,7 @@ if (!empty($docitems)) {
 
         if (!empty($refdocs)) {
             foreach ($refdocs as $refdoc) {
-                $LMS->DeleteDocument($refdoc['docid']);
+                $LMS->DeleteDocument($refdoc['docid'], [], $attachmentCleanup);
             }
         }
     }
@@ -173,7 +176,7 @@ if (!empty($invoices)) {
 
         if (!empty($refdocs)) {
             foreach ($refdocs as $refdoc) {
-                $LMS->DeleteDocument($refdoc['docid']);
+                $LMS->DeleteDocument($refdoc['docid'], [], $attachmentCleanup);
             }
         }
     }
@@ -199,6 +202,10 @@ if (!empty($notes)) {
     }
 }
 
-$DB->CommitTrans();
+if ($DB->CommitTrans() !== false) {
+    $LMS->CleanupAttachments($attachmentCleanup);
+} else {
+    $DB->RollbackTrans();
+}
 
 $SESSION->redirect_to_history_entry();

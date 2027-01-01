@@ -1975,10 +1975,10 @@ class LMSFinanceManager extends LMSManager implements LMSFinanceManagerInterface
         return $archive_stats;
     }
 
-    public function DeleteArchiveTradeDocument($id)
+    public function DeleteArchiveTradeDocument($id, ?array &$attachmentCleanup = null)
     {
         $document_manager = new LMSDocumentManager($this->db, $this->auth, $this->cache, $this->syslog);
-        $document_manager->deleteDocumentAttachments($id);
+        $document_manager->deleteDocumentAttachments($id, [], $attachmentCleanup);
 
         $this->db->Execute('UPDATE documents SET archived = 0, adate = 0, auserid = NULL
 			WHERE id = ?', array($id));
@@ -5904,12 +5904,20 @@ class LMSFinanceManager extends LMSManager implements LMSFinanceManagerInterface
         if (ConfigHelper::checkConfig('phpui.default_preserve_proforma_invoice')) {
             $this->PreserveProforma($docid);
         } else {
-            $this->DeleteArchiveTradeDocument($docid);
+            $attachmentCleanup = [];
+            $this->DeleteArchiveTradeDocument($docid, $attachmentCleanup);
             $this->InvoiceDelete($docid);
         }
 
         $this->db->UnLockTables();
-        $this->db->CommitTrans();
+        if ($this->db->CommitTrans() === false) {
+            $this->db->RollbackTrans();
+            return false;
+        }
+        if (!empty($attachmentCleanup)) {
+            $file_manager = new LMSFileManager($this->db, $this->auth, $this->cache, $this->syslog);
+            $file_manager->CleanupAttachments($attachmentCleanup);
+        }
 
         return intval($invoiceid);
     }

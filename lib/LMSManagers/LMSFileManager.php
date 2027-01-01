@@ -279,7 +279,7 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
     }
 
     /**
-     * Only queue digests after their references have been removed.
+     * Clean up digests only after their references have been removed and committed.
      * Recheck committed references while holding the same lock as writers.
      */
     public function ScheduleAttachmentCleanup($md5sum, bool $document = false)
@@ -288,30 +288,28 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
             return;
         }
 
-        $this->db->AfterCommit(function () use ($md5sum, $document) {
-            if (!$this->AcquireAttachmentLocks()) {
-                // An orphan is preferable to unlinking a referenced file.
-                error_log('LMS: cannot lock attachment for cleanup: ' . $md5sum);
-                return;
-            }
+        if (!$this->AcquireAttachmentLocks()) {
+            // An orphan is preferable to unlinking a referenced file.
+            error_log('LMS: cannot lock attachment for cleanup: ' . $md5sum);
+            return;
+        }
 
-            try {
-                $document_manager = new LMSDocumentManager($this->db, $this->auth, $this->cache, $this->syslog);
-                $documents = $document_manager->DocumentAttachmentExists($md5sum);
-                $files = $this->FileExists($md5sum);
-                $name = DOC_DIR . DIRECTORY_SEPARATOR . substr($md5sum, 0, 2) . DIRECTORY_SEPARATOR . $md5sum;
-                if ((string) $documents === '0') {
-                    if ($document) {
-                        @unlink($name . '.pdf');
-                    }
-                    if ((string) $files === '0') {
-                        @unlink($name);
-                    }
+        try {
+            $document_manager = new LMSDocumentManager($this->db, $this->auth, $this->cache, $this->syslog);
+            $documents = $document_manager->DocumentAttachmentExists($md5sum);
+            $files = $this->FileExists($md5sum);
+            $name = DOC_DIR . DIRECTORY_SEPARATOR . substr($md5sum, 0, 2) . DIRECTORY_SEPARATOR . $md5sum;
+            if ((string) $documents === '0') {
+                if ($document) {
+                    @unlink($name . '.pdf');
                 }
-            } finally {
-                $this->ReleaseAttachmentLocks();
+                if ((string) $files === '0') {
+                    @unlink($name);
+                }
             }
-        }, 'lms-attachment:' . $md5sum . ($document ? ':document' : ':file'));
+        } finally {
+            $this->ReleaseAttachmentLocks();
+        }
     }
 
     /**
@@ -484,15 +482,19 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
         );
     }
 
-    protected function DeleteFileByMD5SUM($md5sum)
+    /**
+     * Call only after a successful commit. Keys are digests, values indicate document attachments.
+     */
+    public function CleanupAttachments(array $attachments): void
     {
-        $this->ScheduleAttachmentCleanup($md5sum);
+        foreach ($attachments as $md5sum => $document) {
+            $this->ScheduleAttachmentCleanup($md5sum, $document);
+        }
     }
 
     public function DeleteFileFromContainer($containerId, $fileId)
     {
-        $ownTransaction = !$this->db->InTransaction();
-        if ($ownTransaction && $this->db->BeginTrans() === false) {
+        if ($this->db->BeginTrans() === false) {
             return false;
         }
 
@@ -508,9 +510,7 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
         );
 
         if (!$md5sum) {
-            if ($ownTransaction) {
-                $this->db->RollbackTrans();
-            }
+            $this->db->RollbackTrans();
             return false;
         }
 
@@ -519,13 +519,9 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
             $params
         );
         if ($deletedFiles !== 1) {
-            if ($ownTransaction) {
-                $this->db->RollbackTrans();
-            }
+            $this->db->RollbackTrans();
             return false;
         }
-
-        $this->DeleteFileByMD5SUM($md5sum);
 
         $deletedContainers = $this->db->Execute(
             'DELETE FROM filecontainers
@@ -534,16 +530,16 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
             [$containerId]
         );
         if ($deletedContainers === false) {
-            if ($ownTransaction) {
-                $this->db->RollbackTrans();
-            }
-            return false;
-        }
-
-        if ($ownTransaction && $this->db->CommitTrans() === false) {
             $this->db->RollbackTrans();
             return false;
         }
+
+        if ($this->db->CommitTrans() === false) {
+            $this->db->RollbackTrans();
+            return false;
+        }
+
+        $this->ScheduleAttachmentCleanup($md5sum);
 
         return true;
     }
@@ -553,14 +549,18 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
         return $this->DeleteFileContainers('id', $id);
     }
 
-    public function DeleteFileContainers($type, $resourceid)
+    /**
+     * If an attachment cleanup list is provided, the caller owns the transaction
+     * and must clean up the collected files after committing.
+     */
+    public function DeleteFileContainers($type, $resourceid, ?array &$attachmentCleanup = null)
     {
         if (!preg_match('/^[a-z0-9_]+$/', $type)
             || !preg_match('/^[0-9]+$/', $resourceid)) {
             return null;
         }
 
-        $ownTransaction = !$this->db->InTransaction();
+        $ownTransaction = $attachmentCleanup === null;
         if ($ownTransaction && $this->db->BeginTrans() === false) {
             return false;
         }
@@ -579,6 +579,7 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
 
         $ids = $this->db->GetCol();
         $deleted = 0;
+        $md5sums = [];
         if (!empty($ids)) {
             if ($this->db->Execute('SELECT md5sum FROM files WHERE containerid IN ? FOR UPDATE', [$ids]) === false) {
                 if ($ownTransaction) {
@@ -595,15 +596,19 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
                 }
                 return false;
             }
-
-            foreach (array_unique($md5sums) as $md5sum) {
-                $this->DeleteFileByMD5SUM($md5sum);
-            }
         }
 
         if ($ownTransaction && $this->db->CommitTrans() === false) {
             $this->db->RollbackTrans();
             return false;
+        }
+
+        foreach (array_unique($md5sums) as $md5sum) {
+            if ($ownTransaction) {
+                $this->ScheduleAttachmentCleanup($md5sum);
+            } else {
+                $attachmentCleanup[$md5sum] ??= false;
+            }
         }
 
         return $deleted;

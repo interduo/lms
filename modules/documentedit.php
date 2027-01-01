@@ -236,7 +236,12 @@ if (isset($_POST['document'])) {
     }
 
     if (!$error && !$warning) {
-        $DB->BeginTrans();
+        if ($DB->BeginTrans() === false) {
+            $LMS->ReleaseAttachmentLocks();
+            die(trans('Database errors occurred!'));
+        }
+
+        $deletedAttachments = [];
 
         $fullnumber = docnumber(array(
             'number' => $documentedit['number'],
@@ -316,7 +321,7 @@ if (isset($_POST['document'])) {
                         die(trans('Cannot delete file!'));
                     }
                     if ($deleted) {
-                        $LMS->ScheduleAttachmentCleanup($md5sum, true);
+                        $deletedAttachments[] = $md5sum;
                     }
 
                     if ($SYSLOG) {
@@ -335,8 +340,15 @@ if (isset($_POST['document'])) {
 
         $LMS->AddDocumentAttachments($documentedit['id'], $files);
 
-        $DB->CommitTrans();
+        if ($DB->CommitTrans() === false) {
+            $DB->RollbackTrans();
+            $LMS->ReleaseAttachmentLocks();
+            die(trans('Cannot delete file!'));
+        }
 
+        foreach ($deletedAttachments as $md5sum) {
+            $LMS->ScheduleAttachmentCleanup($md5sum, true);
+        }
         $LMS->ReleaseAttachmentLocks();
 
         if ($closing && !$document['closed']) {

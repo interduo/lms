@@ -22,13 +22,21 @@ if ($api) {
     $SESSION->redirect('?m=netnodelist');
 }
 
-$DB->BeginTrans();
+if ($DB->BeginTrans() === false) {
+    die(trans('Database errors occurred!'));
+}
+$attachmentCleanup = [];
 
-$result = $LMS->NetNodeDelete($id);
+$result = $LMS->NetNodeDelete($id, $attachmentCleanup);
 
 $LMS->CleanupProjects();
 
-$DB->CommitTrans();
+if ($DB->CommitTrans() !== false) {
+    $LMS->CleanupAttachments($attachmentCleanup);
+} else {
+    $DB->RollbackTrans();
+    $result = false;
+}
 
 if ($api) {
     if ($result) {

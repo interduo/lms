@@ -3836,7 +3836,11 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
         }
     }
 
-    public function deleteDocumentAttachments($docid, array $attachmentIds = [])
+    /**
+     * Inside a transaction, collect digests for cleanup by the transaction owner.
+     * Without a list, the caller must be in autocommit mode.
+     */
+    public function deleteDocumentAttachments($docid, array $attachmentIds = [], ?array &$attachmentCleanup = null)
     {
         if ($this->db->Execute(
             'SELECT id, md5sum FROM documentattachments WHERE docid = ?',
@@ -3845,8 +3849,8 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
             throw new RuntimeException(trans('Cannot delete file!'));
         }
 
-        $file_manager = new LMSFileManager($this->db, $this->auth, $this->cache, $this->syslog);
         $attachments = $this->db->GetAll() ?: [];
+        $file_manager = new LMSFileManager($this->db, $this->auth, $this->cache, $this->syslog);
         $deletedAttachments = 0;
         $attachmentIds = array_flip($attachmentIds);
 
@@ -3864,7 +3868,13 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
             }
 
             $deletedAttachments++;
-            $file_manager->ScheduleAttachmentCleanup($attachment['md5sum'], true);
+            if ($deleted) {
+                if ($attachmentCleanup === null) {
+                    $file_manager->ScheduleAttachmentCleanup($attachment['md5sum'], true);
+                } else {
+                    $attachmentCleanup[$attachment['md5sum']] = true;
+                }
+            }
 
             if ($deleted && $this->syslog) {
                 $args = [
@@ -3879,7 +3889,7 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
         return count($attachments) === $deletedAttachments;
     }
 
-    public function DeleteDocument($docid, array $attachmentIds = [])
+    public function DeleteDocument($docid, array $attachmentIds = [], ?array &$attachmentCleanup = null)
     {
         $document = $this->db->GetRow(
             'SELECT
@@ -3901,13 +3911,14 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
             return false;
         }
 
-        $ownTransaction = !$this->db->InTransaction();
+        $ownTransaction = $attachmentCleanup === null;
         if ($ownTransaction && $this->db->BeginTrans() === false) {
             return false;
         }
 
+        $cleanup = [];
         try {
-            $documentDelete = $this->deleteDocumentAttachments($docid, $attachmentIds);
+            $documentDelete = $this->deleteDocumentAttachments($docid, $attachmentIds, $cleanup);
             if ($documentDelete) {
                 if ($this->db->Execute('DELETE FROM documents WHERE id = ?', [$docid]) === false) {
                     throw new RuntimeException(trans('Cannot delete file!'));
@@ -3932,6 +3943,13 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
                 $this->db->RollbackTrans();
             }
             throw $e;
+        }
+
+        if ($ownTransaction) {
+            $file_manager = new LMSFileManager($this->db, $this->auth, $this->cache, $this->syslog);
+            $file_manager->CleanupAttachments($cleanup);
+        } else {
+            $attachmentCleanup = array_replace($attachmentCleanup, $cleanup);
         }
 
         return true;

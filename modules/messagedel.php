@@ -12,7 +12,10 @@ $customerFilter = ' AND (customerid IS NULL OR customerid IN (SELECT id FROM cus
 if (isset($_GET['id'])) {
     $id = intval($_GET['id']);
     if ($id) {
-        $DB->BeginTrans();
+        if ($DB->BeginTrans() === false) {
+            die(trans('Database errors occurred!'));
+        }
+        $attachmentCleanup = [];
         if (isset($_GET['customerid'])) {
             $DB->Execute(
                 'DELETE FROM messageitems
@@ -27,7 +30,7 @@ if (isset($_GET['id'])) {
             $DB->Execute('DELETE FROM messageitems WHERE messageid = ?' . $customerFilter, array($id));
         }
         if (!$DB->GetOne('SELECT 1 FROM messageitems WHERE messageid = ?', array($id))) {
-            $LMS->DeleteFileContainers('messageid', $id);
+            $LMS->DeleteFileContainers('messageid', $id, $attachmentCleanup);
         }
         $DB->Execute(
             'DELETE FROM messages
@@ -35,12 +38,19 @@ if (isset($_GET['id'])) {
                 AND NOT EXISTS (SELECT 1 FROM messageitems i WHERE i.messageid = messages.id)',
             array($id)
         );
-        $DB->CommitTrans();
+        if ($DB->CommitTrans() !== false) {
+            $LMS->CleanupAttachments($attachmentCleanup);
+        } else {
+            $DB->RollbackTrans();
+        }
     }
 } elseif (isset($_POST['marks'])) {
     $ids = Utils::filterIntegers($_POST['marks']);
     if (!empty($ids)) {
-        $DB->BeginTrans();
+        if ($DB->BeginTrans() === false) {
+            die(trans('Database errors occurred!'));
+        }
+        $attachmentCleanup = [];
         if (isset($_GET['customerid'])) {
             $DB->Execute(
                 'DELETE FROM messageitems
@@ -61,7 +71,7 @@ if (isset($_GET['id'])) {
         }
         foreach ($ids as $messageId) {
             if (!$DB->GetOne('SELECT 1 FROM messageitems WHERE messageid = ?', array($messageId))) {
-                $LMS->DeleteFileContainers('messageid', $messageId);
+                $LMS->DeleteFileContainers('messageid', $messageId, $attachmentCleanup);
             }
         }
         $DB->Execute(
@@ -72,7 +82,11 @@ if (isset($_GET['id'])) {
                 $ids,
             )
         );
-        $DB->CommitTrans();
+        if ($DB->CommitTrans() !== false) {
+            $LMS->CleanupAttachments($attachmentCleanup);
+        } else {
+            $DB->RollbackTrans();
+        }
     }
 }
 

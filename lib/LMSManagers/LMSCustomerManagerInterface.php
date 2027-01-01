@@ -65,7 +65,7 @@ interface LMSCustomerManagerInterface
 
     public function deleteCustomer($id);
 
-    public function deleteCustomerPermanent($id, $transaction = true);
+    public function deleteCustomerPermanent($id, $transaction = true, ?array &$attachmentCleanup = null);
 
     public function restoreCustomer($id);
 

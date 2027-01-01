@@ -3081,12 +3081,14 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
      * Deletes customer permanently
      *
      * @param int $id Customer id
+     * @param array|null $attachmentCleanup Cleanup list owned by the caller when $transaction is false.
      */
-    public function deleteCustomerPermanent($id, $transaction = true)
+    public function deleteCustomerPermanent($id, $transaction = true, ?array &$attachmentCleanup = null)
     {
-        if ($transaction) {
-            $this->db->BeginTrans();
+        if ($transaction && $this->db->BeginTrans() === false) {
+            return false;
         }
+        $cleanup = [];
 
         // Remove customer addresses
         $addr_ids = $this->db->GetCol('SELECT address_id FROM customer_addresses WHERE customer_id = ?', array($id));
@@ -3112,7 +3114,7 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
             $document_manager = new LMSDocumentManager($this->db, $this->auth, $this->cache, $this->syslog);
 
             foreach ($docids as $docid) {
-                $document_manager->deleteDocumentAttachments($docid);
+                $document_manager->deleteDocumentAttachments($docid, [], $cleanup);
             }
         }
 
@@ -3123,7 +3125,14 @@ class LMSCustomerManager extends LMSManager implements LMSCustomerManagerInterfa
         }
 
         if ($transaction) {
-            $this->db->CommitTrans();
+            if ($result === false || $this->db->CommitTrans() === false) {
+                $this->db->RollbackTrans();
+                return false;
+            }
+            $file_manager = new LMSFileManager($this->db, $this->auth, $this->cache, $this->syslog);
+            $file_manager->CleanupAttachments($cleanup);
+        } elseif ($attachmentCleanup !== null) {
+            $attachmentCleanup = array_replace($attachmentCleanup, $cleanup);
         }
 
         return $result;
