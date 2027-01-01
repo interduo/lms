@@ -3867,10 +3867,10 @@ class LMS
         return $manager->substituteDocumentMailPlaceholders($subject, $body, $document, $params);
     }
 
-    public function SendDocuments($docs, $type, $params)
+    public function SendDocuments($docs, $type, $params, bool $transaction = true)
     {
         $manager = $this->getDocumentManager();
-        return $manager->SendDocuments($docs, $type, $params);
+        return $manager->SendDocuments($docs, $type, $params, $transaction);
     }
 
     public function deleteDocumentAttachments($docid, array $attachmentIds = [])
@@ -5275,16 +5275,21 @@ class LMS
         return $manager->GetZippedFileContainer($id);
     }
 
-    public function AddFileContainer(array $params)
+    public function AddFileContainer(array $params, bool $transaction = true)
     {
         $manager = $this->getFileManager();
-        return $manager->AddFileContainer($params);
+        return $manager->AddFileContainer($params, $transaction);
     }
 
     public function UpdateFileContainer(array $params)
     {
         $manager = $this->getFileManager();
         return $manager->UpdateFileContainer($params);
+    }
+
+    public function AcquireAttachmentLocks(): bool
+    {
+        return $this->getFileManager()->AcquireAttachmentLocks();
     }
 
     public function ReleaseAttachmentLocks()

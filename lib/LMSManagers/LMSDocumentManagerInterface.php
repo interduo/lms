@@ -59,7 +59,7 @@ interface LMSDocumentManagerInterface
 
     public function substituteDocumentMailPlaceholders($subject, $body, array $document, array $params = []);
 
-    public function SendDocuments($docs, $type, $params);
+    public function SendDocuments($docs, $type, $params, bool $transaction = true);
 
     public function deleteDocumentAttachments($docid, array $attachmentIds = []);
 

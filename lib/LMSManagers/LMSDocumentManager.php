@@ -1597,8 +1597,6 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
 
         $finance_manager = new LMSFinanceManager($this->db, $this->auth, $this->cache, $this->syslog);
 
-        $this->db->BeginTrans();
-
         $doctype_aliases = array_flip($DOCTYPE_ALIASES);
 
         if ($userpanel) {
@@ -1688,6 +1686,20 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
         } else {
             $user_manager = new LMSUserManager($this->db, $this->auth, $this->cache, $this->syslog);
             $approvername = $user_manager->GetUserName();
+        }
+
+        // Acquire the session lock before changing any document rows.
+        if ($customer_mail_attachments && !empty($customer_mail_subject) && !empty($customer_mail_body)) {
+            $attachmentFileManager = new LMSFileManager($this->db, $this->auth, $this->cache, $this->syslog);
+            if (!$attachmentFileManager->AcquireAttachmentLocks()) {
+                throw new RuntimeException(trans('Cannot lock attachment files!'));
+            }
+        }
+        if ($this->db->BeginTrans() === false) {
+            if (isset($attachmentFileManager)) {
+                $attachmentFileManager->ReleaseAttachmentLocks();
+            }
+            throw new RuntimeException(trans('Database errors occurred!'));
         }
 
         foreach ($docs as $docid => $doc) {
@@ -1935,17 +1947,24 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
                             if (!isset($lms)) {
                                 $lms = LMS::getInstance();
                             }
-                            $result = $lms->SendDocuments(
-                                $docs,
-                                $userpanel ? 'userpanel' : 'frontend',
-                                compact(
-                                    'currtime'
-                                )
-                            );
+                            try {
+                                $result = $lms->SendDocuments(
+                                    $docs,
+                                    $userpanel ? 'userpanel' : 'frontend',
+                                    compact('currtime'),
+                                    false
+                                );
+                            } catch (Throwable $e) {
+                                $this->db->RollbackTrans();
+                                $attachmentFileManager->ReleaseAttachmentLocks();
+                                throw $e;
+                            }
                             if ($userpanel) {
                                 $info = array_merge($info, $result['info']);
                                 $errors = array_merge($errors, $result['errors']);
                                 if (!empty($errors)) {
+                                    $this->db->RollbackTrans();
+                                    $attachmentFileManager->ReleaseAttachmentLocks();
                                     return compact('info', 'errors');
                                 }
                             }
@@ -2073,7 +2092,16 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
             }
         }
 
-        $this->db->CommitTrans();
+        $committed = $this->db->CommitTrans() !== false;
+        if (!$committed) {
+            $this->db->RollbackTrans();
+        }
+        if (isset($attachmentFileManager)) {
+            $attachmentFileManager->ReleaseAttachmentLocks();
+        }
+        if (!$committed) {
+            throw new RuntimeException(trans('Database errors occurred!'));
+        }
 
         if ($userpanel) {
             return compact('info', 'errors');
@@ -3067,7 +3095,7 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
         return compact('subject', 'body');
     }
 
-    public function SendDocuments($docs, $type, $params)
+    public function SendDocuments($docs, $type, $params, bool $transaction = true)
     {
         global $LMS, $DOCTYPES, $DOCTYPE_ALIASES;
 
@@ -3613,12 +3641,12 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
                             if (!isset($file_manager)) {
                                 $file_manager = new LMSFileManager($this->db, $this->auth, $this->cache, $this->syslog);
                             }
-                            $file_manager->AddFileContainer(array(
+                            $file_manager->AddFileContainer([
                                 'description' => 'message-' . $msgid,
                                 'files' => $files,
                                 'type' => 'messageid',
                                 'resourceid' => $msgid,
-                            ));
+                            ], $transaction);
                         }
                     }
 
@@ -3797,7 +3825,8 @@ class LMSDocumentManager extends LMSManager implements LMSDocumentManagerInterfa
                         ),
                     ),
                     $type,
-                    compact('currtime')
+                    compact('currtime'),
+                    $transaction
                 );
             }
         }

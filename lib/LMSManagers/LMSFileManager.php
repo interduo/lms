@@ -314,7 +314,10 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
         }, 'lms-attachment:' . $md5sum . ($document ? ':document' : ':file'));
     }
 
-    public function AddFileContainer(array $params)
+    /**
+     * With $transaction = false, the caller owns the transaction and attachment lock.
+     */
+    public function AddFileContainer(array $params, bool $transaction = true)
     {
         if (!isset($params['type'], $params['resourceid'], FILE_CONTAINER_TYPE_PRIVILEGES[$params['type']])
             || !preg_match('/^[0-9]+$/', $params['resourceid']) || empty($params['files'])) {
@@ -327,12 +330,11 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
         }
         unset($file);
 
-        if (!$this->AcquireAttachmentLocks()) {
+        if ($transaction && !$this->AcquireAttachmentLocks()) {
             die(trans('Cannot lock attachment files!'));
         }
 
-        $ownTransaction = !$this->db->InTransaction();
-        if ($ownTransaction && $this->db->BeginTrans() === false) {
+        if ($transaction && $this->db->BeginTrans() === false) {
             $this->ReleaseAttachmentLocks();
             return false;
         }
@@ -374,16 +376,22 @@ class LMSFileManager extends LMSManager implements LMSFileManagerInterface
                 $stored[$md5sum] = true;
             }
 
-            if ($ownTransaction && $this->db->CommitTrans() === false) {
+            if ($transaction && $this->db->CommitTrans() === false) {
                 throw new RuntimeException(trans('Cannot save file container!'));
             }
-        } catch (RuntimeException $e) {
-            if ($ownTransaction && $this->db->InTransaction()) {
-                $this->db->RollbackTrans();
+        } catch (Throwable $e) {
+            if (!$transaction) {
+                throw $e;
+            }
+            $this->db->RollbackTrans();
+            if (!$e instanceof RuntimeException) {
+                throw $e;
             }
             $error = $e->getMessage();
         } finally {
-            $this->ReleaseAttachmentLocks();
+            if ($transaction) {
+                $this->ReleaseAttachmentLocks();
+            }
         }
 
         if ($error !== null) {

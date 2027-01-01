@@ -1086,7 +1086,9 @@ if (isset($_POST['message']) && !isset($_GET['sent'])) {
 
         $SMARTY->assign('recipcount', count($recipients));
 
-        $DB->BeginTrans();
+        if ($DB->BeginTrans() === false) {
+            die(trans('Database errors occurred!'));
+        }
 
         $result = $LMS->addMessage(array(
             'type' => $message['type'],
@@ -1119,7 +1121,9 @@ if (isset($_POST['message']) && !isset($_GET['sent'])) {
         }
         unset($row);
 
-        if ($message['type'] == MSG_MAIL || $message['type'] == MSG_USERPANEL || $message['type'] == MSG_USERPANEL_URGENT) {
+        $attachmentMessage = $message['type'] == MSG_MAIL || $message['type'] == MSG_USERPANEL
+            || $message['type'] == MSG_USERPANEL_URGENT;
+        if ($attachmentMessage) {
             if (!empty($files)) {
                 foreach ($files as &$file) {
                     $file['name'] = $tmppath . DIRECTORY_SEPARATOR . $file['name'];
@@ -1160,18 +1164,39 @@ if (isset($_POST['message']) && !isset($_GET['sent'])) {
                     );
                 }
             }
+        }
 
-            if (!empty($files)) {
-                $LMS->AddFileContainer(array(
+        $attachmentLocked = false;
+        try {
+            if ($attachmentMessage && !empty($files)) {
+                $attachmentLocked = $LMS->AcquireAttachmentLocks();
+                if (!$attachmentLocked) {
+                    throw new RuntimeException(trans('Cannot lock attachment files!'));
+                }
+                $LMS->AddFileContainer([
                     'description' => 'message-' . $msgid,
                     'files' => $files,
                     'type' => 'messageid',
                     'resourceid' => $msgid,
-                ));
+                ], false);
+            }
+            if ($DB->CommitTrans() === false) {
+                throw new RuntimeException(trans('Database errors occurred!'));
+            }
+        } catch (Throwable $e) {
+            $DB->RollbackTrans();
+            if (!$e instanceof RuntimeException) {
+                throw $e;
+            }
+            $attachmentError = $e->getMessage();
+        } finally {
+            if ($attachmentLocked) {
+                $LMS->ReleaseAttachmentLocks();
             }
         }
-
-        $DB->CommitTrans();
+        if (isset($attachmentError)) {
+            die($attachmentError);
+        }
 
         $message['id'] = $msgid;
 

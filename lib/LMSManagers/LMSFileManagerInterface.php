@@ -23,7 +23,7 @@ interface LMSFileManagerInterface
 
     public function ScheduleAttachmentCleanup($md5sum, bool $document = false);
 
-    public function AddFileContainer(array $params);
+    public function AddFileContainer(array $params, bool $transaction = true);
 
     public function UpdateFileContainer(array $params);
 
