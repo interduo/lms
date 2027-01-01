@@ -375,14 +375,84 @@ class LMSDB_driver_postgres extends LMSDB_common implements LMSDBDriverInterface
         return true;
     }
 
-    public function _driver_lockbyhandle($handle): mixed
+    private function getLockKey(string $name): array
     {
-        return $this->Execute('SELECT pg_advisory_xact_lock(' . $handle . ')');
+        $digest = md5($name);
+        $key = [];
+        foreach ([0, 8] as $offset) {
+            $value = hexdec(substr($digest, $offset, 8));
+            $key[] = $value > 2147483647 ? $value - 4294967296 : $value;
+        }
+
+        return $key;
     }
 
-    public function _driver_unlockbyhandle($handle): mixed
+    private function lockByHandleHelper(string|int $handle, int $type, bool $try = false): bool
     {
-        return true;
+        $lockHandle = is_string($handle) ? $this->getLockKey($handle) : $handle;
+
+        if (is_array($lockHandle)) {
+            $lockAcquired = $this->GetOne(
+                $try
+                    ? 'SELECT pg_try_advisory' . ($type === LMSDB::LOCK_SESSION ? '' : '_xact') . '_lock(?, ?)::int'
+                    : 'SELECT CASE WHEN pg_advisory' . ($type === LMSDB::LOCK_SESSION ? '' : '_xact') . '_lock(?, ?) IS NOT NULL THEN 1 ELSE 0 END',
+                $lockHandle
+            ) === '1';
+        } else {
+            $lockAcquired = $this->GetOne(
+                $try
+                    ? 'SELECT pg_try_advisory' . ($type === LMSDB::LOCK_SESSION ? '' : '_xact') . '_lock(?)::int'
+                    : 'SELECT CASE WHEN pg_advisory' . ($type === LMSDB::LOCK_SESSION ? '' : '_xact') . '_lock(?) IS NOT NULL THEN 1 ELSE 0 END',
+                [
+                    $lockHandle,
+                ]
+            ) === '1';
+        }
+
+        if ($lockAcquired) {
+            if (!isset($this->locks[$type][$handle])) {
+                $this->locks[$type][$handle] = [
+                    'handle' => $lockHandle,
+                    'count' => 0,
+                ];
+            }
+            $this->locks[$type][$handle]['count']++;
+        }
+
+        return $lockAcquired;
+    }
+
+    public function _driver_lockbyhandle(string|int $handle, int $type = LMSDB::LOCK_TRANSACTION): bool
+    {
+        return $this->lockByHandleHelper($handle, $type);
+    }
+
+    public function _driver_trylockbyhandle(string|int $handle, int $type = LMSDB::LOCK_TRANSACTION): bool
+    {
+        return $this->lockByHandleHelper($handle, $type, true);
+    }
+
+    public function _driver_unlockbyhandle(string|int $handle): bool
+    {
+        if (isset($this->locks[LMSDB::LOCK_TRANSACTION][$handle])) {
+            $type = LMSDB::LOCK_TRANSACTION;
+        } elseif (isset($this->locks[LMSDB::LOCK_SESSION][$handle])) {
+            $type = LMSDB::LOCK_SESSION;
+        } else {
+            throw new RuntimeException('Unable to release lock which is not acquired earlier.');
+        }
+
+        $this->locks[$type][$handle]['count']--;
+        if (empty($this->locks[$type][$handle]['count'])) {
+            unset($this->locks[$type][$handle]);
+        }
+
+        return $type === LMSDB::LOCK_SESSION
+            ? $this->GetOne(
+                'SELECT pg_advisory_unlock(?' . (is_array($lockHandle) ? ' ,?' : '') . ')::int',
+                $lock['handle']
+            ) === '1'
+            : true;
     }
 
     /**

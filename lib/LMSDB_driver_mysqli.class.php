@@ -36,6 +36,8 @@ class LMSDB_driver_mysqli extends LMSDB_common implements LMSDBDriverInterface
             return;
         }
 
+        mysqli_report(MYSQLI_REPORT_OFF);
+
         $this->_dbtype = LMSDB::MYSQLI;
 
         //$this->_version .= ' ('.preg_replace('/^.Revision: ([0-9.]+).*/','\1',$this->_revision).'/'.preg_replace('/^.Revision: ([0-9.]+).*/','\1','$Revision$').'-mysqli)';
@@ -129,7 +131,7 @@ class LMSDB_driver_mysqli extends LMSDB_common implements LMSDBDriverInterface
      */
     public function _driver_selectdb($dbname)
     {
-        $result = mysqli_select_db($dbname, $this->_dblink);
+        $result = mysqli_select_db($this->_dblink, $dbname);
         if ($result) {
             $this->_dbname = $dbname;
         }
@@ -164,22 +166,19 @@ class LMSDB_driver_mysqli extends LMSDB_common implements LMSDBDriverInterface
     public function _driver_multi_execute($query)
     {
         $this->_query = $query;
-        $total_result = true;
-        $db_errors = array();
 
         $queries = preg_split("/;+(?=([^'|^\\\']*['|\\\'][^'|^\\\']*['|\\\'])*[^'|^\\\']*[^'|^\\\']$)/", $query);
         foreach ($queries as $q) {
             if (strlen(trim($q)) > 0) {
-                $this->_driver_execute($q);           // can not use mysqli_multi_query because it returns 'error 2014 - Commands out of sync; you can't run this command now'
-                if ($this->_error == true) {
-                    $total_result = false;
-                    $db_errors = array_merge($db_errors, $this->errors);
+                $this->_driver_execute($q);
+                if ($this->_error) {
+                    return false;
                 }
             }
         }
-        $this->_error = !$total_result;
-        $this->errors = $db_errors;
-        return $total_result;
+
+        $this->_error = false;
+        return true;
     }
 
     /**
@@ -329,14 +328,62 @@ class LMSDB_driver_mysqli extends LMSDB_common implements LMSDBDriverInterface
         }
     }
 
-    public function _driver_lockbyhandle($handle): mixed
+    private function getLockKey(string $name): string
     {
-        return $this->GetOne('SELECT GET_LOCK(\'' . $handle . '\', ' . ((1 << 32) - 1) . ')');
+        return hash('sha256', $this->_dbname . ':' . $name);
     }
 
-    public function _driver_unlockbyhandle($handle): mixed
+    private function lockByHandleHelper(string|int $handle, int $type, bool $try = false): bool
     {
-        return $this->GetOne('SELECT RELEASE_LOCK(\'' . $handle . '\')');
+        $lockHandle = is_string($handle) ? $this->getLockKey($handle) : $handle;
+
+        $acquiredLock = (string) $this->GetOne(
+            'SELECT GET_LOCK(?, ?)',
+            [
+                $lockHandle,
+                $try ? 0 : 5,
+            ]
+        ) === '1';
+
+        if ($acquiredLock) {
+            if (!isset($this->locks[$type][$handle])) {
+                $this->locks[$type][$handle] = [
+                    'handle' => $lockHandle,
+                    'count' => 0,
+                ];
+            }
+            $this->locks[$type][$handle]['count']++;
+        }
+
+        return $acquiredLock;
+    }
+
+    public function _driver_lockbyhandle(string|int $handle, int $type = LMSDB::LOCK_TRANSACTION): bool
+    {
+        return $this->lockByHandleHelper($handle, $type);
+    }
+
+    public function _driver_trylockbyhandle(string|int $handle, int $type = LMSDB::LOCK_TRANSACTION): bool
+    {
+        return $this->lockByHandleHelper($handle, $type, true);
+    }
+
+    public function _driver_unlockbyhandle(string|int $handle): bool
+    {
+        if (isset($this->locks[LMSDB::LOCK_TRANSACTION][$handle])) {
+            $type = LMSDB::LOCK_TRANSACTION;
+        } elseif (isset($this->locks[LMSDB::LOCK_SESSION][$handle])) {
+            $type = LMSDB::LOCK_SESSION;
+        } else {
+            throw new RuntimeException('Unable to release lock which is not acquired earlier.');
+        }
+
+        $this->locks[$type][$handle]['count']--;
+        if (!$this->locks[$type][$handle]['count']) {
+            unset($this->locks[$type][$handle]);
+        }
+
+        return (string) $this->GetOne('SELECT RELEASE_LOCK(?)', $lock['handle']) === '1';
     }
 
     /**
