@@ -976,6 +976,13 @@ abstract class LMSDB_common implements LMSDBInterface
         }
     }
 
+    private function _upgrade_disabled_warning($pluginclass, $dbversion, $dbver)
+    {
+        $error_message = empty($pluginclass) ? 'CORE' : "Plugin '" . $pluginclass . "'";
+        $this->_upgrade_errors[] = $error_message . " database schema could be updated"
+            . " from version '" . $dbversion . "' to '" . $dbver . "'<br>";
+    }
+
     public function UpgradeDb($dbver = DBVERSION, $pluginclass = null, $libdir = null, $docdir = null)
     {
         $keytype = 'dbversion' . (is_null($pluginclass) ? '' : '_' . $pluginclass);
@@ -994,6 +1001,17 @@ abstract class LMSDB_common implements LMSDBInterface
 
             // A concurrent installer may create dbinfo before the locked read.
             $this->errors = $errors;
+
+            // An installed database with upgrades disabled does not need the lock.
+            if ($version !== null && $version !== false
+                && (!isset($GLOBALS['CONFIG']['database']['auto_update'])
+                    || !ConfigHelper::checkValue($GLOBALS['CONFIG']['database']['auto_update']))) {
+                $this->_upgrade_disabled_warning($pluginclass, $version, $dbver);
+                if (empty($this->errors)) {
+                    $this->_upgrade_log_version($pluginclass, $version, $version);
+                }
+                return $version;
+            }
 
             // The lock must survive commits between migration files.
             $postgres = $this->_dbtype == LMSDB::POSTGRESQL;
@@ -1160,13 +1178,7 @@ abstract class LMSDB_common implements LMSDBInterface
                 } else {
                     $lastupgrade = $dbversion;
 
-                    if (empty($pluginclass)) {
-                        $error_message = 'CORE';
-                    } else {
-                        $error_message = "Plugin '" . $pluginclass . "'";
-                    }
-                    $this->_upgrade_errors[] = $error_message . " database schema could be updated"
-                        . " from version '" . $dbversion . "' to '" . $dbver . "'<br>";
+                    $this->_upgrade_disabled_warning($pluginclass, $dbversion, $dbver);
                 }
             }
             if (empty($this->errors)) {
