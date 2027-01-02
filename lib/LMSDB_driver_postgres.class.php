@@ -290,8 +290,12 @@ class LMSDB_driver_postgres extends LMSDB_common implements LMSDBDriverInterface
      *
      * @return array
      */
-    public function _driver_listtables()
+    public function _driver_listtables(bool $allObjects = false)
     {
+        if ($allObjects) {
+            return $this->GetCol('SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = ANY(current_schemas(false))');
+        }
+
         return $this->GetCol('SELECT relname AS name FROM pg_class WHERE relkind = \'r\' and relname !~ \'^pg_\' and relname !~ \'^sql_\'');
     }
 

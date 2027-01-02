@@ -391,11 +391,12 @@ abstract class LMSDB_common implements LMSDBInterface
     /**
      * Returns list of tables in database.
      *
+     * @param bool $allObjects Include all relations in the target schema or search path.
      * @return array
      */
-    public function ListTables()
+    public function ListTables(bool $allObjects = false)
     {
-        return $this->_driver_listtables();
+        return $this->_driver_listtables($allObjects);
     }
 
     /**
@@ -1178,16 +1179,14 @@ abstract class LMSDB_common implements LMSDBInterface
             $this->errors = array();
 
             if (is_null($pluginclass)) {
-                // check if dbinfo table exists (call by name)
-                $dbinfo = $this->GetOne('SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?', array('dbinfo'));
-                // check if any tables exists in this database
-                $tables = $this->GetOne('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema NOT IN (?, ?)', array('information_schema', 'pg_catalog'));
+                $tables = $this->ListTables(true);
+                $empty = $tables === null || $tables === [];
             } else {
                 $dbinfo = $this->GetOne('SELECT keyvalue FROM dbinfo WHERE keytype = ?', array('dbinfo_' . $pluginclass));
-                $tables = 0;
+                $empty = empty($dbinfo);
             }
-            // if there are no tables we can install lms database
-            if (empty($dbinfo) && $tables == 0 && empty($this->errors)) {
+            // Install only in an empty database or if the plugin has not been installed.
+            if ($empty && empty($this->errors)) {
                 // detect database type and select schema dump file to load
                 if ($this->_dbtype == LMSDB::POSTGRESQL) {
                     $schema = 'lms.pgsql';

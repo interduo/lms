@@ -57,7 +57,7 @@ interface LMSDBInterface
 
     public function Cast($field, $type);
 
-    public function ListTables();
+    public function ListTables(bool $allObjects = false);
 
     public function BeginTrans();
 

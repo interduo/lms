@@ -277,8 +277,12 @@ class LMSDB_driver_mysqli extends LMSDB_common implements LMSDBDriverInterface
      *
      * @return array
      */
-    public function _driver_listtables()
+    public function _driver_listtables(bool $allObjects = false)
     {
+        if ($allObjects) {
+            return $this->GetCol('SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()');
+        }
+
         return $this->GetCol('SELECT table_name FROM information_schema.tables 
 				WHERE table_type = ? AND table_schema = ?', array('BASE TABLE', $this->_dbname));
     }

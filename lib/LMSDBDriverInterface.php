@@ -47,7 +47,7 @@ interface LMSDBDriverInterface extends LMSDBInterface
 
     public function _driver_concat($input);
 
-    public function _driver_listtables();
+    public function _driver_listtables(bool $allObjects = false);
 
     public function _driver_begintrans();
 
