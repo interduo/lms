@@ -200,7 +200,7 @@ class VoipDbBuffer
             $committed = false;
             try {
                 // Serialize importers from duplicate detection through rating and commit.
-                $lock = $db->LockByHandle(LOCK_VOIP_CDR_IMPORT);
+                $lock = $db->LockByHandle(LOCK_VOIP_CDR_IMPORT, LMSDB::LOCK_SESSION);
                 $locked = $db->GetDbType() === LMSDB::POSTGRESQL
                     ? $lock !== false
                     : (int) $lock === 1;

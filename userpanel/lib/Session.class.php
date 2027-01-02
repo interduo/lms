@@ -1343,7 +1343,7 @@ class Session
         $committed = false;
         try {
             // Reserve quota before handing any message to the SMS provider.
-            $lock = $db->LockByHandle(LOCK_USERPANEL_SMS);
+            $lock = $db->LockByHandle(LOCK_USERPANEL_SMS, LMSDB::LOCK_SESSION);
             $locked = $db->GetDbType() === LMSDB::POSTGRESQL ? $lock !== false : (int) $lock === 1;
             if (!$locked) {
                 return $unavailable;

@@ -333,7 +333,7 @@ class LMSDB_driver_postgres extends LMSDB_common implements LMSDBDriverInterface
     public function _driver_committrans()
     {
         if ($this->_dblink && pg_transaction_status($this->_dblink) === PGSQL_TRANSACTION_INERROR) {
-            $this->Execute('ROLLBACK');
+            $this->RollbackTrans();
             return false;
         }
 
@@ -439,28 +439,27 @@ class LMSDB_driver_postgres extends LMSDB_common implements LMSDBDriverInterface
         return $this->lockByHandleHelper($handle, $type, true);
     }
 
-    public function _driver_unlockbyhandle(string|int $handle): bool
+    public function _driver_unlockbyhandle(string|int $handle, ?int $type = null): bool
     {
-        if (isset($this->locks[LMSDB::LOCK_TRANSACTION][$handle])) {
-            $type = LMSDB::LOCK_TRANSACTION;
-        } elseif (isset($this->locks[LMSDB::LOCK_SESSION][$handle])) {
-            $type = LMSDB::LOCK_SESSION;
-        } else {
+        $type ??= isset($this->locks[LMSDB::LOCK_TRANSACTION][$handle])
+            ? LMSDB::LOCK_TRANSACTION : LMSDB::LOCK_SESSION;
+        if (!isset($this->locks[$type][$handle])) {
             throw new RuntimeException('Unable to release lock which is not acquired earlier.');
         }
 
         $lockHandle = $this->locks[$type][$handle]['handle'];
+        if ($type === LMSDB::LOCK_SESSION && $this->GetOne(
+            'SELECT pg_advisory_unlock(?' . (is_array($lockHandle) ? ' ,?' : '') . ')::int',
+            is_array($lockHandle) ? $lockHandle : [$lockHandle]
+        ) !== '1') {
+            return false;
+        }
         $this->locks[$type][$handle]['count']--;
         if (empty($this->locks[$type][$handle]['count'])) {
             unset($this->locks[$type][$handle]);
         }
 
-        return $type === LMSDB::LOCK_SESSION
-            ? $this->GetOne(
-                'SELECT pg_advisory_unlock(?' . (is_array($lockHandle) ? ' ,?' : '') . ')::int',
-                is_array($lockHandle) ? $lockHandle : [$lockHandle]
-            ) === '1'
-            : true;
+        return true;
     }
 
     /**
